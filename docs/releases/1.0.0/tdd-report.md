@@ -44,6 +44,9 @@ commands that were actually run, and the gaps that remain.
 | Phone audio | Tap-to-hear control, retried per participant, re-offered when a later peer is blocked | harness + live room | `resumePlayback()` false→true on gesture; second peer re-notifies |
 | One-way audio | A call answered before the microphone existed is rebuilt so the other side can hear | `npm test` + Mesh harness | `missingOutgoingKinds` 6 cases; `syncOutgoing()` repaired the silent call, left a healthy one alone |
 | Late host | A guest who types the code before the host joins waits and is connected automatically | live two-tab | overlay *Waiting for the host*, then 2 tiles with no retyping |
+| Join mode | A link can only join the room it names — never create a different one | `tests/join.test.js` | unit | 7 cases; invalid code + `host=1` opens no room |
+| Shared host link | Opening the host's own URL on a second device joins as a guest automatically | live two-tab | URL loses `host=1`, role Guest, 2 tiles, host keeps its room |
+| Code typing | Grouping never trims an over-long entry into a different valid code | `tests/join.test.js` + live form | 11 letters stay 11 and fail validation |
 | HTTPS for phones | `npm run cert` + `npm run start:https` serving TLS on the LAN | `node scripts/serve.js --https` + TLS request | `status 200` over https for index.html |
 
 ### RED → GREEN evidence: the permission guard
@@ -171,6 +174,38 @@ guest, 24s later:         overlay hidden
 
 No retyping, no reload, no false "no meeting found".
 
+### RED → GREEN evidence: "it opened a different room"
+
+Reported from a second phone (Android 15): entering the code opened an empty room
+instead of the desktop's. A room is only generated in one place, and two paths fed
+it a link it should have refused:
+
+```
+meeting.html?host=1&code=<anything that does not parse>
+  before: extractMeetingCode() = ''  ->  generateMeetingCode()  -> a brand-new room
+  after:  "That link is not a meeting code", no room, no code in the URL
+```
+
+The realistic trigger is the most copyable thing in the app — the host's own
+address bar, which contains `&host=1`. Two devices then fight over one peer ID:
+
+```
+second device opens the host's URL and presses Join
+  before: "That room is already open" modal + a manual Rejoin
+  after:  host flag dropped, joins as a guest automatically
+          URL  ?code=abc-twod-vce          (host=1 removed, autostart consumed)
+          role Guest, 2 tiles :: "Phone 2 (You),Desktop"
+          host unchanged: 2 tiles, role Host
+```
+
+A third path: an 11-letter entry used to be cut to 10 letters by the formatter,
+silently becoming a *different valid code*.
+
+```
+typed  abc-defg-hijk  ->  before: field became "abc-defg-hij" and joined a stranger's room
+                          after:  field stays "abc-defg-hijk", validation says it is not a code
+```
+
 ## Test specification
 
 | # | What is guaranteed | Test | Type | Result | Evidence |
@@ -227,6 +262,12 @@ No retyping, no reload, no false "no meeting found".
 | 50 | A guest who arrives before the host waits instead of failing | live two-tab | E2E | PASS | *Waiting for the host*, then 2 tiles after Join now |
 | 51 | The waiting state can be left without closing the tab | live tab | E2E | PASS | Leave button on the connecting overlay |
 | 52 | A participant with no microphone is told others cannot hear them | live tab | E2E | PASS | error toast on joining without an audio track |
+| 53 | A link naming a room never creates a different room | `tests/join.test.js` | unit | PASS | `resolveJoinMode` → `invalid` for bad codes |
+| 54 | A bare host launch still starts a new meeting | `tests/join.test.js` | unit | PASS | `{mode:'host', code:''}` |
+| 55 | The host's own URL opened elsewhere joins as a guest, automatically | live two-tab | E2E | PASS | `host=1` removed, `autostart` consumed, role Guest, 2 tiles |
+| 56 | Over-long code entry is never trimmed into a valid code | `tests/join.test.js` + live form | unit + E2E | PASS | 11 letters preserved, validation error shown |
+| 57 | `?new=1` with a code opens that meeting, not a new one | live tab | E2E | PASS | stays on `index.html`, field prefilled |
+| 58 | Typing in the join field cancels the shortcut auto-start | code path + unit of the guard | review | PASS | `input`/`pointerdown` sets the cancel flag before the 320 ms timer |
 
 ## Coverage
 
@@ -235,14 +276,14 @@ No retyping, no reload, no false "no meeting found".
 ```
 file       | line % | branch % | funcs % | uncovered lines
 config.js  | 100.00 |   100.00 |  100.00 |
-core.js    |  99.24 |    95.30 |  100.00 | 308-309 493-494
+core.js    |  99.30 |    95.81 |  100.00 | 354-355 539-540
 media.js   |  88.30 |    75.19 |   86.84 | 214-220 222-230 240-253 276-280 322-323 337-341 345-349 368-369 373-375 424
 store.js   |  78.69 |    45.45 |   62.50 | 37-40 43-44 49-54 62-67 75-80 121-122
 theme.js   | 100.00 |    95.83 |  100.00 |
-all files  |  93.34 |    83.89 |   90.36 |
+all files  |  93.58 |    84.73 |   90.59 |
 ```
 
-Test totals: **82 tests, 20 suites, 82 pass, 0 fail** (~0.6 s).
+Test totals: **94 tests, 22 suites, 94 pass, 0 fail** (~0.7 s).
 
 ### Known gaps (deliberate)
 

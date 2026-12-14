@@ -52,6 +52,22 @@ npm run start:https  # serves https for the phone
    anyway: you can listen, watch, chat and react, you simply cannot send your voice
    or camera. OpenMeet tells you that in the lobby instead of showing a dead preview.
 
+## Joining a room
+
+The code in the address bar is the whole invitation, so the app is strict about
+what a link may do:
+
+- **A link that names a room joins that room.** If the code does not parse, the
+  page says so and refuses — it never quietly creates a different meeting, which
+  is how "I typed the code and got an empty room" used to happen.
+- **Opening the host's own URL on a second device joins it as a guest.** Those
+  links carry `host=1`; if the room is already owned, the page drops the flag,
+  returns to the join screen and finishes joining by itself.
+- **Typing is grouped, never corrected.** `abcdefghijk` stays eleven letters and
+  fails validation instead of being trimmed to a valid — but wrong — code.
+- **`?new=1` shortcuts never hijack a code.** A shortcut that carries a code opens
+  that meeting, and typing in the join field cancels the auto-start.
+
 ## Camera and microphone permissions
 
 OpenMeet never requests media silently on load. On arrival it asks the browser what
@@ -240,7 +256,7 @@ icons/sprite.svg            icon sprite (sun/moon/mail included)
 scripts/serve.js            static server, optional https (--https)
 scripts/make-cert.js        local https certificate for phone testing
 scripts/generate-icons.ps1  reproducible PWA icon generation
-tests/                      unit tests: core, media, themes, permissions, mesh
+tests/                      unit tests: core, media, themes, permissions, mesh, join
 docs/meet-reference.md      reference study of Google Meet + parity table
 docs/releases/1.0.0/tdd-report.md  what the tests prove, with evidence
 vercel.json                 deployment headers (camera policy, CSP, caching)
@@ -250,7 +266,7 @@ certs/                      local https keys (gitignored, created by npm run cer
 
 ## Tests
 
-`npm test` runs Node's built-in runner over `tests/**/*.test.js` (82 tests):
+`npm test` runs Node's built-in runner over `tests/**/*.test.js` (94 tests):
 
 - `tests/core.test.js` — code normalization and generation, name and chat
   sanitizing, filter mapping, avatar data-URL safety, bounded signal parsing.
@@ -263,6 +279,9 @@ certs/                      local https keys (gitignored, created by npm run cer
   shown when a phone has blocked the camera.
 - `tests/mesh.test.js` — which outgoing tracks a media call is missing, i.e. when a
   one-way call must be rebuilt.
+- `tests/join.test.js` — what a meeting link is allowed to do: join the room it
+  names, never invent a different one, and never trim an over-long code into a
+  valid-but-wrong room.
 
 Coverage of the pure and state modules: core 98.7% lines, theme 100%, config 100%,
 store 78.7%, media 74.6%. Browser-only code (mesh, tiles, room, UI) is verified by
