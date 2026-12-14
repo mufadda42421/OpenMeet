@@ -155,8 +155,8 @@ npm start
 - **TURN is required for some networks.** See above.
 - **Service worker updates apply on the next load** (stale-while-revalidate): the
   first load after a deploy can still run the previous JS/CSS, the second is current.
-- **Guests cannot rejoin a host that was away longer than the retry window**
-  (~30 s). Reload and enter the code again.
+- **Guests stop retrying a host that stayed away for about a minute** (four backoff
+  attempts). Reload and enter the code again to rejoin.
 - **Anyone with the code can join.** There is no waiting room, password or
   moderation, by design.
 - **The meeting code is public knowledge to the peers involved** and the ID scheme
