@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>OpenMeet — meeting room</title>
+    <meta name="description" content="OpenMeet peer-to-peer meeting room." />
+    <meta name="theme-color" content="#05060b" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="OpenMeet" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="css/base.css" />
+    <link rel="stylesheet" href="css/room.css" />
+  </head>
+
+  <body class="room-body is-lobby">
+    <a class="skip-link" href="#main">Skip to meeting</a>
+
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="Leave and go to OpenMeet home">
+        <span class="brand__mark" aria-hidden="true">
+          <svg><use href="icons/sprite.svg#i-video"></use></svg>
+        </span>
+        <span class="brand__name">Open<span class="brand__dot">Meet</span></span>
+      </a>
+
+      <div class="topbar__meta">
+        <button class="topbar__code" type="button" data-copy-code title="Copy meeting code">
+          <svg aria-hidden="true"><use href="icons/sprite.svg#i-copy"></use></svg>
+          <span data-code-label>—</span>
+        </button>
+        <span class="badge" data-role-badge>Guest</span>
+        <span class="timer" data-timer hidden>
+          <span class="timer__dot" aria-hidden="true"></span>
+          <span data-timer-value>0:00</span>
+        </span>
+      </div>
+
+      <span class="topbar__spacer"></span>
+
+      <button class="icon-btn" type="button" data-open-settings aria-label="Meeting settings">
+        <svg aria-hidden="true"><use href="icons/sprite.svg#i-settings"></use></svg>
+      </button>
+    </header>
+
+    <main id="main">
+      <!-- ===================== LOBBY ===================== -->
+      <section class="lobby" data-lobby aria-labelledby="lobbyTitle">
+        <div class="lobby__stage">
+          <video class="lobby__video" data-lobby-video autoplay playsinline muted></video>
+          <div class="lobby__placeholder" data-lobby-placeholder>
+            <span class="avatar avatar--xl" data-lobby-avatar aria-hidden="true">?</span>
+            <p class="lobby__placeholder-text" data-lobby-placeholder-text>
+              Your camera is off. You can join with audio only, or turn the camera on below.
+            </p>
+          </div>
+
+          <span class="lobby__stage-tag">
+            <span class="badge badge--live" data-lobby-live hidden>
+              <span class="hero__eyebrow-dot" aria-hidden="true"></span>Camera on
+            </span>
+          </span>
+
+          <div class="lobby__stage-bar">
+            <button class="icon-btn" type="button" data-lobby-mic aria-pressed="true" aria-label="Toggle microphone">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-mic"></use></svg>
+            </button>
+            <button class="icon-btn" type="button" data-lobby-cam aria-pressed="true" aria-label="Toggle camera">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-video"></use></svg>
+            </button>
+            <button
+              class="icon-btn"
+              type="button"
+              data-lobby-mirror
+              aria-pressed="true"
+              aria-label="Mirror preview"
+              title="Mirror preview"
+            >
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-mirror"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby__panel">
+          <div>
+            <p class="section__kicker" style="color: var(--accent-2)">Ready check</p>
+            <h1 class="lobby__title" id="lobbyTitle" data-lobby-title>Join the meeting</h1>
+            <p class="lobby__sub" data-lobby-sub>
+              Check your camera and microphone, then step in.
+            </p>
+          </div>
+
+          <div class="lobby__profile">
+            <span class="avatar" data-lobby-profile-avatar aria-hidden="true">?</span>
+            <div style="min-width: 0; flex: 1">
+              <div class="lobby__profile-name" data-lobby-profile-name>Set your name</div>
+              <div class="muted" style="font-size: 0.78rem" data-lobby-profile-email>
+                Your profile is stored in this browser.
+              </div>
+            </div>
+            <button class="btn btn--sm btn--ghost" type="button" data-open-profile>Edit</button>
+          </div>
+
+          <label class="field">
+            <span class="field__label">Display name</span>
+            <input
+              class="input"
+              type="text"
+              maxlength="40"
+              autocomplete="nickname"
+              placeholder="Your name"
+              data-name-input
+              required
+            />
+          </label>
+
+          <div class="lobby__device-grid">
+            <label class="field">
+              <span class="field__label">Microphone</span>
+              <select class="input" data-mic-select aria-label="Microphone device"></select>
+            </label>
+            <label class="field">
+              <span class="field__label">Camera</span>
+              <select class="input" data-cam-select aria-label="Camera device"></select>
+            </label>
+          </div>
+
+          <p class="lobby__hint" data-lobby-hint>
+            Anyone with the meeting code can join. There is no waiting room.
+          </p>
+
+          <div class="lobby__join">
+            <button class="btn btn--primary btn--wide" type="button" data-join-now>
+              Join now
+              <svg class="btn__icon" aria-hidden="true"><use href="icons/sprite.svg#i-arrow-right"></use></svg>
+            </button>
+            <button class="btn btn--ghost btn--wide" type="button" data-copy-invite>
+              <svg class="btn__icon" aria-hidden="true"><use href="icons/sprite.svg#i-link"></use></svg>
+              Copy invite link
+            </button>
+            <p class="lobby__preview-note">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-shield"></use></svg>
+              <span>Your media goes directly to other participants. The signaling broker only helps
+                browsers find each other.</span>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== ROOM ===================== -->
+      <section class="room" data-room hidden aria-label="Meeting room">
+        <div class="stage" data-stage>
+          <div class="tile-grid" data-tile-grid data-count="1" role="list" aria-label="Participants"></div>
+
+          <div class="reaction-layer" data-reactions aria-hidden="true"></div>
+
+          <div class="hand-banner" data-hand-banner hidden>
+            <svg aria-hidden="true" width="16" height="16"><use href="icons/sprite.svg#i-hand"></use></svg>
+            <span data-hand-banner-text>Hand raised</span>
+            <button type="button" data-lower-all>Lower all</button>
+          </div>
+        </div>
+
+        <div class="dock-wrap">
+          <div class="dock" role="toolbar" aria-label="Meeting controls">
+            <div style="position: relative">
+              <button class="dock-btn" type="button" data-mic aria-pressed="true" aria-label="Mute microphone">
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-mic"></use></svg>
+                <span class="dock-btn__label" data-mic-label>Mute</span>
+              </button>
+            </div>
+
+            <button class="dock-btn" type="button" data-cam aria-pressed="true" aria-label="Turn camera off">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-video"></use></svg>
+              <span class="dock-btn__label" data-cam-label>Camera</span>
+            </button>
+
+            <button class="dock-btn" type="button" data-present aria-pressed="false" aria-label="Share your screen">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-screen"></use></svg>
+              <span class="dock-btn__label">Present</span>
+            </button>
+
+            <span class="dock__sep" aria-hidden="true"></span>
+
+            <div style="position: relative">
+              <button class="dock-btn" type="button" data-reactions-toggle aria-expanded="false" aria-label="Send a reaction">
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-smile"></use></svg>
+                <span class="dock-btn__label">React</span>
+              </button>
+              <div class="reaction-tray" data-reaction-tray hidden role="menu" aria-label="Reactions">
+                <button class="reaction-tray__btn" type="button" data-reaction="👍" role="menuitem" aria-label="Thumbs up">👍</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="❤️" role="menuitem" aria-label="Love">❤️</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="😂" role="menuitem" aria-label="Laugh">😂</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="🎉" role="menuitem" aria-label="Celebrate">🎉</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="👏" role="menuitem" aria-label="Applause">👏</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="😮" role="menuitem" aria-label="Wow">😮</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="🔥" role="menuitem" aria-label="Fire">🔥</button>
+                <button class="reaction-tray__btn" type="button" data-reaction="😢" role="menuitem" aria-label="Sad">😢</button>
+              </div>
+              <div class="sheet" data-filter-sheet hidden>
+                <div class="sheet__head">
+                  <h2 class="sheet__title">Video filters</h2>
+                  <button class="icon-btn" type="button" data-close-filters aria-label="Close filters" style="width: 32px; height: 32px">
+                    <svg aria-hidden="true"><use href="icons/sprite.svg#i-close"></use></svg>
+                  </button>
+                </div>
+                <div class="filters-grid" data-filters></div>
+                <p class="muted" style="margin-top: 10px; font-size: 0.74rem">
+                  Filters are applied to your outgoing video for everyone in the room.
+                </p>
+              </div>
+            </div>
+
+            <button class="dock-btn" type="button" data-filters-toggle aria-expanded="false" aria-label="Video filters">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-sparkle"></use></svg>
+              <span class="dock-btn__label">Filters</span>
+            </button>
+
+            <button class="dock-btn dock-btn--raise" type="button" data-hand aria-pressed="false" aria-label="Raise hand">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-hand"></use></svg>
+              <span class="dock-btn__label">Raise</span>
+            </button>
+
+            <span class="dock__sep" aria-hidden="true"></span>
+
+            <button class="dock-btn" type="button" data-open-chat aria-label="Open chat" aria-expanded="false">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-chat"></use></svg>
+              <span class="dock-btn__label">Chat</span>
+              <span class="dock-btn__badge" data-chat-badge hidden>0</span>
+            </button>
+
+            <button class="dock-btn" type="button" data-open-people aria-label="Open participants" aria-expanded="false">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-users"></use></svg>
+              <span class="dock-btn__label">People</span>
+              <span class="dock-btn__badge" data-people-count hidden>1</span>
+            </button>
+
+            <button class="dock-btn" type="button" data-open-settings aria-label="Meeting settings">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-settings"></use></svg>
+              <span class="dock-btn__label">Settings</span>
+            </button>
+
+            <button class="dock-btn dock-btn--leave" type="button" data-leave aria-label="Leave meeting">
+              <svg aria-hidden="true"><use href="icons/sprite.svg#i-phone-off"></use></svg>
+              <span class="dock-btn__label">Leave</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ===================== SIDE PANEL ===================== -->
+    <aside class="panel" data-panel aria-label="Meeting panel" aria-hidden="true">
+      <div class="panel__head">
+        <h2 class="panel__title" data-panel-title>Chat</h2>
+        <span class="spacer"></span>
+        <button class="icon-btn" type="button" data-close-panel aria-label="Close panel">
+          <svg aria-hidden="true"><use href="icons/sprite.svg#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="panel__tabs" role="tablist" aria-label="Panel views">
+        <button class="panel__tab is-active" type="button" role="tab" aria-selected="true" data-tab="chat">
+          Chat
+        </button>
+        <button class="panel__tab" type="button" role="tab" aria-selected="false" data-tab="people">
+          People <span data-people-tab-count></span>
+        </button>
+      </div>
+
+      <div class="panel__body">
+        <div class="panel__view" data-view="chat" role="tabpanel">
+          <div class="chat-list" data-chat-list></div>
+        </div>
+
+        <div class="panel__view" data-view="people" role="tabpanel" hidden>
+          <div class="people-list" data-people-list></div>
+          <div class="people-invite">
+            <span class="muted" style="font-size: 0.74rem">Invite people</span>
+            <strong class="people-invite__code" data-invite-code>—</strong>
+            <div class="people-invite__actions">
+              <button class="btn btn--sm btn--ghost" type="button" data-copy-code style="flex: 1">Copy code</button>
+              <button class="btn btn--sm btn--ghost" type="button" data-copy-invite style="flex: 1">Copy link</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel__foot" data-chat-foot>
+        <form class="chat-form" data-chat-form>
+          <label class="visually-hidden" for="chatInput">Message</label>
+          <textarea
+            id="chatInput"
+            data-chat-input
+            rows="1"
+            maxlength="1200"
+            placeholder="Send a message to everyone"
+          ></textarea>
+          <button class="icon-btn" type="submit" aria-label="Send message">
+            <svg aria-hidden="true"><use href="icons/sprite.svg#i-send"></use></svg>
+          </button>
+        </form>
+      </div>
+    </aside>
+
+    <!-- ===================== SETTINGS ===================== -->
+    <dialog class="dialog" data-settings-dialog aria-labelledby="settingsTitle">
+      <div class="dialog__head">
+        <h2 class="dialog__title" id="settingsTitle">Meeting settings</h2>
+        <button class="icon-btn" type="button" data-close-settings aria-label="Close settings">
+          <svg aria-hidden="true"><use href="icons/sprite.svg#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="dialog__body settings">
+        <div class="settings__group">
+          <p class="settings__legend">Devices</p>
+          <label class="field">
+            <span class="field__label">Microphone</span>
+            <select class="input" data-settings-mic></select>
+          </label>
+          <label class="field">
+            <span class="field__label">Camera</span>
+            <select class="input" data-settings-cam></select>
+          </label>
+        </div>
+
+        <div class="settings__group">
+          <p class="settings__legend">Preferences</p>
+          <label class="switch-row">
+            Mirror my own video
+            <input type="checkbox" data-settings-mirror checked />
+          </label>
+          <label class="switch-row">
+            Play sounds
+            <input type="checkbox" data-settings-sound checked />
+          </label>
+        </div>
+
+        <div class="settings__group">
+          <p class="settings__legend">Profile</p>
+          <div class="row">
+            <span class="avatar" data-settings-avatar aria-hidden="true">?</span>
+            <span data-settings-name style="font-weight: 600">—</span>
+            <span class="spacer"></span>
+            <button class="btn btn--sm btn--ghost" type="button" data-open-profile>Edit</button>
+          </div>
+        </div>
+
+        <p class="settings__note">
+          OpenMeet sends media directly between browsers. If a call will not connect on a
+          restrictive network, a TURN relay is required — see the README for configuration.
+        </p>
+
+        <div class="dialog__actions">
+          <button class="btn btn--primary" type="button" data-close-settings>Done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- ===================== PROFILE ===================== -->
+    <dialog class="dialog" data-profile-dialog aria-labelledby="profileTitle">
+      <div class="dialog__head">
+        <h2 class="dialog__title" id="profileTitle">Your profile</h2>
+        <button class="icon-btn" type="button" data-close-profile aria-label="Close profile">
+          <svg aria-hidden="true"><use href="icons/sprite.svg#i-close"></use></svg>
+        </button>
+      </div>
+      <form class="dialog__body" data-profile-form novalidate>
+        <div class="row" style="gap: 16px">
+          <span class="avatar avatar--lg" data-profile-preview aria-hidden="true">?</span>
+          <div class="stack" style="gap: 8px">
+            <button class="btn btn--sm btn--ghost" type="button" data-pick-avatar>
+              <svg class="btn__icon" aria-hidden="true"><use href="icons/sprite.svg#i-image"></use></svg>
+              Choose photo
+            </button>
+            <button class="btn btn--sm btn--ghost" type="button" data-remove-avatar>Remove photo</button>
+            <input
+              class="visually-hidden"
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              data-avatar-input
+              tabindex="-1"
+            />
+          </div>
+        </div>
+
+        <label class="field">
+          <span class="field__label">Display name</span>
+          <input
+            class="input"
+            type="text"
+            maxlength="40"
+            autocomplete="nickname"
+            placeholder="e.g. Ada Lovelace"
+            data-profile-input
+            required
+          />
+        </label>
+
+        <p class="join-card__error" role="alert" data-profile-error></p>
+
+        <div class="dialog__actions">
+          <button class="btn btn--ghost" type="button" data-close-profile>Cancel</button>
+          <button class="btn btn--primary" type="submit">Save profile</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- ===================== OVERLAYS ===================== -->
+    <div class="overlay" data-connecting hidden>
+      <div class="overlay__card">
+        <div class="spinner" aria-hidden="true"></div>
+        <h2 class="overlay__title" data-connecting-title>Connecting…</h2>
+        <p class="overlay__text" data-connecting-text>
+          Finding the meeting and opening direct connections.
+        </p>
+      </div>
+    </div>
+
+    <div class="overlay" data-ended hidden>
+      <div class="overlay__card">
+        <span class="avatar avatar--lg" data-ended-avatar aria-hidden="true">?</span>
+        <h2 class="overlay__title" data-ended-title>You left the meeting</h2>
+        <p class="overlay__text" data-ended-text>Thanks for meeting on OpenMeet.</p>
+        <div class="row" style="flex-wrap: wrap; justify-content: center">
+          <a class="btn btn--primary" href="index.html">Back to home</a>
+          <button class="btn btn--ghost" type="button" data-rejoin>Rejoin</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast-stack" data-toasts aria-live="polite" aria-atomic="false"></div>
+
+    <script src="vendor/peerjs.min.js"></script>
+    <script src="js/room.js" type="module"></script>
+    <script src="js/pwa.js" type="module"></script>
+  </body>
+</html>
