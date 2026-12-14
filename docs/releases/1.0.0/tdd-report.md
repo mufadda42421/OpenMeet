@@ -42,6 +42,8 @@ commands that were actually run, and the gaps that remain.
 | Palette audit | No purple in any source file | `Select-String` sweep | zero purple hex/RGB values remain |
 | Phone permissions | A permission dialog per platform, an insecure-origin diagnosis, and a receive-only fallback | `npm test` + live LAN origin | 17 cases pass; insecure and blocked dialogs verified live |
 | Phone audio | Tap-to-hear control, retried per participant, re-offered when a later peer is blocked | harness + live room | `resumePlayback()` false→true on gesture; second peer re-notifies |
+| One-way audio | A call answered before the microphone existed is rebuilt so the other side can hear | `npm test` + Mesh harness | `missingOutgoingKinds` 6 cases; `syncOutgoing()` repaired the silent call, left a healthy one alone |
+| Late host | A guest who types the code before the host joins waits and is connected automatically | live two-tab | overlay *Waiting for the host*, then 2 tiles with no retyping |
 | HTTPS for phones | `npm run cert` + `npm run start:https` serving TLS on the LAN | `node scripts/serve.js --https` + TLS request | `status 200` over https for index.html |
 
 ### RED → GREEN evidence: the permission guard
@@ -121,6 +123,54 @@ Before the fix the prompt was permanently latched after the first block
 (`playbackPromptShown`), so a participant who joined later never got their audio
 started — the "my voice is not coming through" half of the report.
 
+### RED → GREEN evidence: one-way audio
+
+Reported as "my voice reaches the phone but the PC's voice does not reach the
+phone". The transport was fine in both directions (a single peer connection
+carries both), so the fault is the media description: PeerJS does not renegotiate
+after `addTrack`, and the old code only ever *replaced* an existing sender. A host
+that answered a call before its microphone was granted therefore stayed silent for
+the rest of the meeting, while still receiving the phone.
+
+Live harness against the real `Mesh` class, with a fabricated peer connection:
+
+```
+# call answered while our microphone was still being granted
+repairsNeeded:      1
+repairedCallPlaced: 1
+status:             "Fixing a one-way audio or video connection…"
+
+# a call that already carries our audio
+repairsWhenHealthy: 0
+callsWhenHealthy:   0
+
+# we have no media at all
+repairsWithoutMedia: 0
+```
+
+So a silent call is rebuilt (fresh offer with the new track), a healthy call is
+left untouched, and nothing churns when there is nothing to send.
+
+### RED → GREEN evidence: the code that "does not work"
+
+The most common real cause is ordering: a host creates a meeting and reads the code
+from the lobby, but the peer ID is only registered when **Join now** is pressed. The
+guest's first dial then fails with `peer-unavailable`, and the old code treated that
+as a fatal "no meeting found".
+
+Live two-tab run — host parked in the lobby, guest enters the code and joins:
+
+```
+guest, 9s after joining:  overlay "Waiting for the host"
+                          text "Waiting for the host to start the meeting…"
+                          tiles 1, no ended overlay, Leave button available
+host presses Join now
+guest, 24s later:         overlay hidden
+                          tiles 2 :: "Phone (You),Host PC"
+```
+
+No retyping, no reload, no false "no meeting found".
+
 ## Test specification
 
 | # | What is guaranteed | Test | Type | Result | Evidence |
@@ -171,6 +221,12 @@ started — the "my voice is not coming through" half of the report.
 | 44 | Blocked remote audio offers a control, and a tap starts it | harness + `resumePlayback` | unit-in-browser | PASS | `false` → `true`, video unpaused |
 | 45 | A later participant being blocked re-opens the control | harness | unit-in-browser | PASS | second notification counted |
 | 46 | `npm run start:https` serves the app over TLS | TLS request with a self-signed cert | E2E | PASS | `status 200`, `text/html`, 30 KB |
+| 47 | A call missing the microphone we now have is detected | `tests/mesh.test.js` | unit | PASS | `missingOutgoingKinds` returns `['audio']` |
+| 48 | A call that already carries our tracks is never churned | `tests/mesh.test.js` + harness | unit | PASS | no missing kinds, 0 repairs, 0 calls |
+| 49 | A silent call is rebuilt with a fresh offer | Mesh harness | unit-in-browser | PASS | `repairedCallPlaced: 1`, status text emitted |
+| 50 | A guest who arrives before the host waits instead of failing | live two-tab | E2E | PASS | *Waiting for the host*, then 2 tiles after Join now |
+| 51 | The waiting state can be left without closing the tab | live tab | E2E | PASS | Leave button on the connecting overlay |
+| 52 | A participant with no microphone is told others cannot hear them | live tab | E2E | PASS | error toast on joining without an audio track |
 
 ## Coverage
 
@@ -179,14 +235,14 @@ started — the "my voice is not coming through" half of the report.
 ```
 file       | line % | branch % | funcs % | uncovered lines
 config.js  | 100.00 |   100.00 |  100.00 |
-core.js    |  99.21 |    95.10 |  100.00 | 289-290 474-475
+core.js    |  99.24 |    95.30 |  100.00 | 308-309 493-494
 media.js   |  88.30 |    75.19 |   86.84 | 214-220 222-230 240-253 276-280 322-323 337-341 345-349 368-369 373-375 424
 store.js   |  78.69 |    45.45 |   62.50 | 37-40 43-44 49-54 62-67 75-80 121-122
 theme.js   | 100.00 |    95.83 |  100.00 |
-all files  |  93.24 |    83.59 |   90.12 |
+all files  |  93.34 |    83.89 |   90.36 |
 ```
 
-Test totals: **76 tests, 19 suites, 76 pass, 0 fail** (~0.6 s).
+Test totals: **82 tests, 20 suites, 82 pass, 0 fail** (~0.6 s).
 
 ### Known gaps (deliberate)
 

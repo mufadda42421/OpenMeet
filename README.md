@@ -240,7 +240,7 @@ icons/sprite.svg            icon sprite (sun/moon/mail included)
 scripts/serve.js            static server, optional https (--https)
 scripts/make-cert.js        local https certificate for phone testing
 scripts/generate-icons.ps1  reproducible PWA icon generation
-tests/                      unit tests: core, media, themes, permissions
+tests/                      unit tests: core, media, themes, permissions, mesh
 docs/meet-reference.md      reference study of Google Meet + parity table
 docs/releases/1.0.0/tdd-report.md  what the tests prove, with evidence
 vercel.json                 deployment headers (camera policy, CSP, caching)
@@ -250,7 +250,7 @@ certs/                      local https keys (gitignored, created by npm run cer
 
 ## Tests
 
-`npm test` runs Node's built-in runner over `tests/**/*.test.js` (69 tests):
+`npm test` runs Node's built-in runner over `tests/**/*.test.js` (82 tests):
 
 - `tests/core.test.js` — code normalization and generation, name and chat
   sanitizing, filter mapping, avatar data-URL safety, bounded signal parsing.
@@ -261,6 +261,8 @@ certs/                      local https keys (gitignored, created by npm run cer
 - `tests/permission.test.js` — platform detection (including iPadOS lying about being
   a Mac), insecure-origin precedence, permission states, and the per-platform steps
   shown when a phone has blocked the camera.
+- `tests/mesh.test.js` — which outgoing tracks a media call is missing, i.e. when a
+  one-way call must be rebuilt.
 
 Coverage of the pure and state modules: core 98.7% lines, theme 100%, config 100%,
 store 78.7%, media 74.6%. Browser-only code (mesh, tiles, room, UI) is verified by
@@ -280,6 +282,13 @@ npm start
   server.** That is a browser rule, not a setting. Use `npm run start:https`, a
   deployed HTTPS site (Vercel, GitHub Pages, Netlify), or accept receive-only over
   http. See [Using it on a phone](#using-it-on-a-phone).
+- **The host has to be in the room before a code works.** A guest who arrives first
+  waits at *Waiting for the host* and is connected the moment the host presses
+  **Join now** — no need to retype the code.
+- **A call is repaired, not renegotiated, when media arrives late.** If you join
+  without a microphone and grant it afterwards, OpenMeet rebuilds the media call.
+  Expect a one-second blip and the status *Fixing a one-way audio or video
+  connection…*.
 - **A self-signed certificate must be accepted once per device** and is unsuitable
   for anything public.
 - **Mobile autoplay policy**: sounds may need one tap (*Tap to hear the meeting*),
