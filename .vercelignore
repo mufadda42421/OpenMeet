@@ -1,0 +1,10 @@
+# Files kept out of the Vercel upload.
+# Everything the browser needs (html, css, js, icons, vendor, manifest, sw) ships;
+# the tests, local server tooling and certificate folder do not.
+
+tests/
+scripts/
+certs/
+PLAN.md
+.gitignore
+.vercelignore

@@ -179,6 +179,38 @@ STUN alone covers most home and office networks. Without TURN, two participants
 behind strict carrier-grade NAT (some mobile networks, locked-down corporate
 Wi-Fi) may fail to connect — the app will say so instead of hanging silently.
 
+## Deploying to Vercel
+
+The repo is ready: no build step, no environment variables, no server functions.
+
+1. **Import** — in Vercel, *Add New → Project*, pick the GitHub repo
+   (`mufadda42421/OpenMeet`), leave the root directory as `./`.
+2. **Settings** — Framework Preset **Other**, Build Command **empty**,
+   Output Directory **`./`**, Install Command **empty**. (There are no dependencies;
+   `npm install` is a no-op if Vercel insists.)
+3. **Deploy** — that is it. You get `https://<project>.vercel.app` with real HTTPS,
+   which is exactly what phones need for camera and microphone.
+
+[vercel.json](vercel.json) ships the deployment behaviour:
+
+| Header / rule | Why |
+| --- | --- |
+| `Permissions-Policy: camera=(self), microphone=(self), display-capture=(self)` | Guarantees the page's own origin may ask for devices, even if a parent policy is strict |
+| `Content-Security-Policy` | Blocks injected scripts and framing; `connect-src https: wss:` deliberately stays open so pointing `js/config.js` at another PeerJS broker or TURN server keeps working |
+| `Cache-Control: max-age=0` on `sw.js`, `index.html`, `meeting.html` | An update must not wait behind a cache |
+| `Cache-Control: 7 days` on `/icons/` | Static art, safe to cache |
+| `Service-Worker-Allowed: /` | Lets the worker claim the whole origin |
+
+[.vercelignore](.vercelignore) keeps `tests/`, `scripts/`, `certs/` and `PLAN.md`
+out of the upload; everything the browser fetches ships.
+
+These headers were verified locally against the real pages (home, lobby and a
+two-person room) before deploying — zero CSP violations, PeerJS still reaches the
+broker, and two tabs still form a mesh.
+
+If you later add a custom domain, Vercel provisions its certificate automatically;
+nothing in this project assumes a particular hostname.
+
 ## Browser support
 
 Chrome, Edge, Firefox and Safari (desktop and mobile). Requirements: WebRTC,
@@ -211,6 +243,8 @@ scripts/generate-icons.ps1  reproducible PWA icon generation
 tests/                      unit tests: core, media, themes, permissions
 docs/meet-reference.md      reference study of Google Meet + parity table
 docs/releases/1.0.0/tdd-report.md  what the tests prove, with evidence
+vercel.json                 deployment headers (camera policy, CSP, caching)
+.vercelignore               keeps tests/scripts/certs out of the upload
 certs/                      local https keys (gitignored, created by npm run cert)
 ```
 
@@ -244,8 +278,8 @@ npm start
 
 - **Camera and microphone need HTTPS on any device other than the one running the
   server.** That is a browser rule, not a setting. Use `npm run start:https`, a
-  deployed HTTPS site, or accept receive-only over http. See
-  [Using it on a phone](#using-it-on-a-phone).
+  deployed HTTPS site (Vercel, GitHub Pages, Netlify), or accept receive-only over
+  http. See [Using it on a phone](#using-it-on-a-phone).
 - **A self-signed certificate must be accepted once per device** and is unsuitable
   for anything public.
 - **Mobile autoplay policy**: sounds may need one tap (*Tap to hear the meeting*),
