@@ -2,24 +2,89 @@
    OpenMeet base — design tokens, reset, shared primitives
    ========================================================================== */
 
+/* --------------------------------------------------------------------------
+   Theme tokens.
+
+   Two themes, one vocabulary:
+     dark  = black and grey   (default)
+     light = white and yellow
+   Every surface, tint and ink below comes from here, so a theme is a token
+   swap — no rule needs its own colour. Set with <html data-theme="dark|light">.
+   -------------------------------------------------------------------------- */
+
 :root {
   color-scheme: dark;
-  --bg: #05060b;
-  --bg-soft: #0a0c14;
-  --surface: rgba(255, 255, 255, 0.045);
-  --surface-2: rgba(255, 255, 255, 0.07);
-  --surface-strong: rgba(16, 19, 29, 0.94);
-  --line: rgba(255, 255, 255, 0.09);
-  --line-strong: rgba(255, 255, 255, 0.16);
-  --text: #f4f6fb;
-  --text-dim: #b8bfcd;
-  --muted: #8a93a6;
-  --accent: #8b7bff;
-  --accent-2: #4ee6d2;
-  --accent-ink: #080712;
+
+  /* Surfaces */
+  --bg: #08090b;
+  --bg-soft: #111317;
+  --bg-deep: #050607;
+  --surface: rgba(255, 255, 255, 0.05);
+  --surface-2: rgba(255, 255, 255, 0.085);
+  --surface-3: rgba(255, 255, 255, 0.035);
+  --surface-strong: rgba(18, 20, 24, 0.95);
+  --panel: linear-gradient(180deg, #131519, #0a0b0e);
+  --card-grad: linear-gradient(160deg, rgba(31, 33, 38, 0.94), rgba(12, 13, 16, 0.97));
+  --head-fade: linear-gradient(180deg, rgba(8, 9, 11, 0.86), rgba(8, 9, 11, 0.34));
+  --chrome: rgba(9, 10, 13, 0.74);
+  --dock-bg: rgba(16, 18, 22, 0.94);
+  --dock-fade: rgba(4, 5, 7, 0.92);
+  --stage-bg: radial-gradient(120% 120% at 50% 0%, #1b1e24, #0c0e12 70%);
+  --video-bg: #0b0c10;
+  --scrim: rgba(3, 4, 6, 0.72);
+  --scrim-strong: rgba(4, 5, 8, 0.84);
+  --grid-line: rgba(255, 255, 255, 0.035);
+  --backdrop: radial-gradient(120% 90% at 50% -20%, #1d2026 0%, #0d0e12 55%, #08090b 100%);
+
+  /* Lines and text */
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.18);
+  --text: #f3f4f6;
+  --text-dim: #c0c4ca;
+  --muted: #8d939c;
+
+  /* Accent: silver on black */
+  --accent: #e7e9ed;
+  --accent-2: #b6bcc6;
+  --accent-ink: #0c0d10;
+  --accent-soft: rgba(255, 255, 255, 0.13);
+  --accent-line: rgba(255, 255, 255, 0.32);
+  --accent-ring: rgba(255, 255, 255, 0.16);
+  --accent-text: #eef0f3;
+  --accent-glow: rgba(255, 255, 255, 0.16);
+  --brand-grad: linear-gradient(140deg, #f2f4f7, #a9b0ba);
+  --btn-grad: linear-gradient(135deg, #f4f5f7 0%, #cfd4db 55%, #a9b0ba 130%);
+  --avatar-grad: linear-gradient(140deg, #dfe2e7, #a3a9b3);
+  --title-grad: linear-gradient(105deg, #ffffff 0%, #c3c8d0 55%, #8f959f 100%);
+  --orb-1: rgba(206, 211, 219, 0.42);
+  --orb-2: rgba(150, 157, 168, 0.34);
+  --orb-3: rgba(104, 110, 120, 0.3);
+
+  /* Overlays that sit on top of video keep light ink in both themes */
+  --tile-bar: linear-gradient(180deg, transparent, rgba(3, 4, 7, 0.78));
+  --tile-ink: #eef1f8;
+  --tile-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  --float-ink: rgba(255, 255, 255, 0.78);
+  --float-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+
+  /* Status colours: semantics stay recognizable in both themes */
   --danger: #ff5d73;
+  --danger-soft: rgba(255, 93, 115, 0.16);
+  --danger-line: rgba(255, 93, 115, 0.42);
+  --danger-text: #ffb4be;
   --warning: #ffcf5c;
+  --warning-soft: rgba(255, 207, 92, 0.18);
+  --warning-ink: #221a02;
   --live: #7cf7a0;
+  --live-soft: rgba(124, 247, 160, 0.35);
+  --speaking-line: rgba(255, 255, 255, 0.62);
+  --speaking-glow: rgba(255, 255, 255, 0.16);
+  --leave-grad: linear-gradient(160deg, #ff5d73, #d92c48);
+  --leave-grad-hover: linear-gradient(160deg, #ff7084, #e6324f);
+  --leave-glow: rgba(217, 44, 72, 0.4);
+  --switch-track: rgba(255, 255, 255, 0.14);
+  --switch-knob: #f3f4f6;
+
   --radius-xs: 10px;
   --radius-sm: 14px;
   --radius: 20px;
@@ -30,6 +95,80 @@
   --font-body: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --header-h: 76px;
   --dock-h: 104px;
+}
+
+/* Light theme: white and yellow. */
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --bg-soft: #f7f6f2;
+  --bg-deep: #efeee8;
+  --surface: rgba(18, 18, 22, 0.04);
+  --surface-2: rgba(18, 18, 22, 0.075);
+  --surface-3: rgba(18, 18, 22, 0.035);
+  --surface-strong: rgba(255, 255, 255, 0.97);
+  --panel: linear-gradient(180deg, #ffffff, #f5f4ef);
+  --card-grad: linear-gradient(160deg, #ffffff, #faf9f3);
+  --head-fade: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.55));
+  --chrome: rgba(255, 255, 255, 0.86);
+  --dock-bg: rgba(255, 255, 255, 0.95);
+  --dock-fade: rgba(255, 255, 255, 0.92);
+  --stage-bg: radial-gradient(120% 120% at 50% 0%, #ffffff, #edece6 70%);
+  --video-bg: #f1f0ea;
+  --scrim: rgba(28, 28, 30, 0.42);
+  --scrim-strong: rgba(250, 250, 246, 0.9);
+  --grid-line: rgba(18, 18, 22, 0.05);
+  --backdrop: radial-gradient(120% 90% at 50% -20%, #fff7d9 0%, #ffffff 55%, #fbfaf6 100%);
+
+  --line: rgba(18, 18, 22, 0.13);
+  --line-strong: rgba(18, 18, 22, 0.24);
+  --text: #15161a;
+  --text-dim: #43464d;
+  --muted: #6c7077;
+
+  /* Accent: yellow on white. Amber for anything that must stay legible. */
+  --accent: #ffc700;
+  --accent-2: #a17c00;
+  --accent-ink: #17170f;
+  --accent-soft: rgba(255, 199, 0, 0.24);
+  --accent-line: rgba(178, 137, 0, 0.55);
+  --accent-ring: rgba(255, 199, 0, 0.28);
+  --accent-text: #6f5300;
+  --accent-glow: rgba(255, 199, 0, 0.4);
+  --brand-grad: linear-gradient(140deg, #ffd21f, #ffb400);
+  --btn-grad: linear-gradient(135deg, #ffd82b 0%, #ffc700 55%, #f0a800 130%);
+  --avatar-grad: linear-gradient(140deg, #ffd21f, #f3ad00);
+  --title-grad: linear-gradient(105deg, #8a6500 0%, #c29100 55%, #e0aa00 100%);
+  --orb-1: rgba(255, 208, 0, 0.5);
+  --orb-2: rgba(255, 226, 138, 0.55);
+  --orb-3: rgba(255, 194, 0, 0.34);
+
+  /* Over video the light theme switches to a light scrim and dark labels. */
+  --tile-bar: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.86));
+  --tile-ink: #1c1d21;
+  --tile-shadow: 0 1px 2px rgba(255, 255, 255, 0.75);
+  --float-ink: rgba(28, 28, 32, 0.82);
+  --float-shadow: 0 1px 3px rgba(255, 255, 255, 0.85);
+
+  --danger: #d92c48;
+  --danger-soft: rgba(217, 44, 72, 0.1);
+  --danger-line: rgba(217, 44, 72, 0.42);
+  --danger-text: #a8122b;
+  --warning: #f0b400;
+  --warning-soft: rgba(240, 180, 0, 0.2);
+  --warning-ink: #2a1f00;
+  --live: #14873f;
+  --live-soft: rgba(20, 135, 63, 0.3);
+  --speaking-line: rgba(191, 146, 0, 0.75);
+  --speaking-glow: rgba(255, 199, 0, 0.35);
+  --leave-grad: linear-gradient(160deg, #e11d48, #b3122f);
+  --leave-grad-hover: linear-gradient(160deg, #f43f5e, #cf1236);
+  --leave-glow: rgba(180, 20, 50, 0.32);
+  --switch-track: rgba(18, 18, 22, 0.18);
+  --switch-knob: #ffffff;
+
+  --shadow: 0 24px 70px rgba(28, 26, 12, 0.16);
 }
 
 *,
@@ -185,13 +324,13 @@ button:disabled {
 }
 
 .btn--primary {
-  --btn-bg: linear-gradient(135deg, var(--accent) 0%, #6d8cff 55%, var(--accent-2) 130%);
-  --btn-ink: #080712;
-  box-shadow: 0 14px 40px rgba(139, 123, 255, 0.32);
+  --btn-bg: var(--btn-grad);
+  --btn-ink: var(--accent-ink);
+  box-shadow: 0 14px 40px var(--accent-glow);
 }
 
 .btn--primary:hover {
-  box-shadow: 0 20px 52px rgba(139, 123, 255, 0.44);
+  box-shadow: 0 20px 52px var(--accent-glow);
 }
 
 .btn--ghost {
@@ -204,9 +343,9 @@ button:disabled {
 }
 
 .btn--danger {
-  --btn-bg: rgba(255, 93, 115, 0.16);
-  --btn-ink: #ffb4be;
-  border-color: rgba(255, 93, 115, 0.35);
+  --btn-bg: var(--danger-soft);
+  --btn-ink: var(--danger-text);
+  border-color: var(--danger-line);
 }
 
 .btn--wide {
@@ -254,9 +393,9 @@ button:disabled {
 }
 
 .icon-btn[aria-pressed="true"] {
-  background: rgba(139, 123, 255, 0.18);
-  border-color: rgba(139, 123, 255, 0.4);
-  color: #d8d2ff;
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent-text);
 }
 
 .icon-btn svg {
@@ -283,7 +422,7 @@ button:disabled {
   width: 100%;
   min-height: 50px;
   padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-3);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--text);
@@ -291,7 +430,7 @@ button:disabled {
 }
 
 .input::placeholder {
-  color: #6d7587;
+  color: var(--muted);
 }
 
 .input:hover {
@@ -300,9 +439,9 @@ button:disabled {
 
 .input:focus {
   outline: none;
-  border-color: rgba(139, 123, 255, 0.65);
-  background: rgba(139, 123, 255, 0.07);
-  box-shadow: 0 0 0 4px rgba(139, 123, 255, 0.14);
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 4px var(--accent-ring);
 }
 
 select.input {
@@ -327,8 +466,8 @@ select.input {
   flex: 0 0 auto;
   border-radius: 50%;
   overflow: hidden;
-  background: linear-gradient(140deg, rgba(139, 123, 255, 0.7), rgba(78, 230, 210, 0.55));
-  color: #0a0912;
+  background: var(--avatar-grad);
+  color: var(--accent-ink);
   font-family: var(--font-display);
   font-weight: 700;
   font-size: 0.95rem;
@@ -383,11 +522,11 @@ select.input {
 }
 
 .toast--error {
-  border-color: rgba(255, 93, 115, 0.5);
+  border-color: var(--danger-line);
 }
 
 .toast--success {
-  border-color: rgba(124, 247, 160, 0.45);
+  border-color: var(--live-soft);
 }
 
 .toast.is-leaving {
@@ -421,7 +560,7 @@ select.input {
 }
 
 .dialog::backdrop {
-  background: rgba(3, 4, 8, 0.72);
+  background: var(--scrim);
   backdrop-filter: blur(6px);
 }
 
@@ -474,7 +613,7 @@ select.input {
 /* Inline validation / error line shared by the landing page and meeting room. */
 .join-card__error {
   min-height: 18px;
-  color: #ff9aa8;
+  color: var(--danger-text);
   font-size: 0.82rem;
 }
 
@@ -495,7 +634,48 @@ select.input {
 
 .badge--live {
   color: var(--live);
-  border-color: rgba(124, 247, 160, 0.35);
+  border-color: var(--live-soft);
+}
+
+/* Theme switch: a two-state pill used in the header and the menu drawer. */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 600;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.theme-toggle:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+
+.theme-toggle svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent-2);
+}
+
+.theme-toggle__label {
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .theme-toggle {
+    padding: 0 10px;
+  }
+
+  .theme-toggle__label {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

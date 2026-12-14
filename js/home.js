@@ -8,9 +8,11 @@ import {
 } from './core.js';
 import { loadProfile, loadSettings, saveProfile, saveSettings } from './store.js';
 import { paintAvatar, prepareAvatar } from './avatar.js';
+import { initTheme } from './theme.js';
 import {
   $,
   $$,
+  copyText,
   setSoundEnabled,
   toast,
   trapFocus,
@@ -320,14 +322,55 @@ function bindStatic() {
   for (const node of $$('[data-version]')) node.textContent = APP_VERSION;
 }
 
+/* -------------------------------------------------------------- faq + contact */
+
+/** Fade sections in as they scroll into view; never hide them permanently. */
+function bindReveals() {
+  const targets = $$('.reveal');
+  if (targets.length === 0) return;
+
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  if (reduced || typeof IntersectionObserver !== 'function') {
+    for (const node of targets) node.classList.add('is-visible');
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
+  );
+
+  for (const node of targets) observer.observe(node);
+}
+
+function bindContact() {
+  const button = $('[data-copy-contact]');
+  const link = $('[data-contact-mail]');
+  if (!button || !link) return;
+  const address = link.textContent.trim();
+  button.addEventListener('click', async () => {
+    const ok = await copyText(address);
+    toast(ok ? 'Email address copied.' : `Copy failed — the address is ${address}`, ok ? 'success' : 'error');
+  });
+}
+
 /* ---------------------------------------------------------------------- start */
 
+initTheme();
 paintProfile();
 paintPreferences();
 bindProfile();
 bindMenu();
 bindMeetingActions();
 bindStatic();
+bindReveals();
+bindContact();
 prefillFromUrl();
 maybeAutoStart();
 

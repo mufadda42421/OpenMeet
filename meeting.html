@@ -5,8 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>OpenMeet — meeting room</title>
     <meta name="description" content="OpenMeet peer-to-peer meeting room." />
-    <meta name="theme-color" content="#05060b" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090b" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      /* Set the theme before first paint so there is no flash of the wrong one.
+         js/theme.js takes over once the modules load. */
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('openmeet.settings.v1') || '{}').theme;
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#08090b');
+        } catch (error) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
     <meta name="robots" content="noindex" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
@@ -49,6 +69,18 @@
       </div>
 
       <span class="topbar__spacer"></span>
+
+      <button
+        class="theme-toggle"
+        type="button"
+        data-theme-toggle
+        aria-label="Switch to light theme"
+        aria-pressed="false"
+        title="Switch between dark and light"
+      >
+        <svg aria-hidden="true"><use href="icons/sprite.svg#i-sun"></use></svg>
+        <span class="theme-toggle__label" data-theme-label>Dark theme</span>
+      </button>
 
       <button class="icon-btn" type="button" data-open-settings aria-label="Meeting settings">
         <svg aria-hidden="true"><use href="icons/sprite.svg#i-settings"></use></svg>
@@ -347,6 +379,18 @@
             Play sounds
             <input type="checkbox" data-settings-sound checked />
           </label>
+          <label class="switch-row">
+            Light theme
+            <input type="checkbox" data-settings-theme />
+          </label>
+        </div>
+
+        <div class="settings__group">
+          <p class="settings__legend">Contact</p>
+          <p class="settings__note">
+            Questions or bugs: <a href="mailto:jaorawalamufaddal7@gmail.com">jaorawalamufaddal7@gmail.com</a>.
+            Include the meeting code and your browser and it is usually reproducible.
+          </p>
         </div>
 
         <div class="settings__group">

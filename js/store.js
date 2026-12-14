@@ -1,4 +1,4 @@
-import { isSafeAvatarDataUrl, sanitizeName } from './core.js';
+import { isSafeAvatarDataUrl, isTheme, sanitizeName } from './core.js';
 
 const PROFILE_KEY = 'openmeet.profile.v1';
 const SETTINGS_KEY = 'openmeet.settings.v1';
@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   mirror: true,
   sound: true,
   filter: 'none',
+  /** '' means "follow the operating system" until the person picks a theme. */
+  theme: '',
 });
 
 let memoryProfile = { ...DEFAULT_PROFILE };
@@ -79,7 +81,7 @@ export function saveProfile(next) {
 
 /**
  * Settings are preferences, not secrets: clamp/drop anything unrecognized.
- * @returns {{micId: string, camId: string, mirror: boolean, sound: boolean, filter: string}}
+ * @returns {{micId: string, camId: string, mirror: boolean, sound: boolean, filter: string, theme: 'dark' | 'light' | ''}}
  */
 export function loadSettings() {
   const raw = readJson(SETTINGS_KEY) ?? memorySettings;
@@ -89,6 +91,7 @@ export function loadSettings() {
     mirror: raw?.mirror !== false,
     sound: raw?.sound !== false,
     filter: typeof raw?.filter === 'string' ? raw.filter.slice(0, 40) : 'none',
+    theme: isTheme(raw?.theme) ? raw.theme : '',
   };
   memorySettings = settings;
   return { ...settings };
@@ -96,7 +99,7 @@ export function loadSettings() {
 
 /**
  * @param {Partial<typeof DEFAULT_SETTINGS>} patch
- * @returns {{micId: string, camId: string, mirror: boolean, sound: boolean, filter: string}}
+ * @returns {{micId: string, camId: string, mirror: boolean, sound: boolean, filter: string, theme: 'dark' | 'light' | ''}}
  */
 export function saveSettings(patch) {
   const merged = { ...loadSettings(), ...patch };
@@ -106,6 +109,7 @@ export function saveSettings(patch) {
     mirror: merged.mirror !== false,
     sound: merged.sound !== false,
     filter: typeof merged.filter === 'string' ? merged.filter.slice(0, 40) : 'none',
+    theme: isTheme(merged.theme) ? merged.theme : '',
   };
   memorySettings = settings;
   writeJson(SETTINGS_KEY, settings);

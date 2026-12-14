@@ -14,6 +14,42 @@ export const MAX_SIGNAL_BYTES = 512 * 1024;
 
 export const AVATAR_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp']);
 
+/**
+ * The two themes. Dark is black and grey, light is white and yellow; there is no
+ * third option and no purple anywhere in the palette.
+ */
+export const THEMES = Object.freeze(['dark', 'light']);
+
+/** Browser chrome colours, matching `--bg` in each theme. */
+export const THEME_COLORS = Object.freeze({ dark: '#08090b', light: '#ffffff' });
+
+/**
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isTheme(value) {
+  return typeof value === 'string' && THEMES.includes(value);
+}
+
+/**
+ * Pick the theme to show: an explicit choice wins, otherwise follow the system.
+ * @param {unknown} stored a saved theme name, or '' when nobody has chosen
+ * @param {boolean} [prefersLight] the operating system's preference
+ * @returns {'dark' | 'light'}
+ */
+export function resolveTheme(stored, prefersLight) {
+  if (isTheme(stored)) return stored;
+  return prefersLight === true ? 'light' : 'dark';
+}
+
+/**
+ * @param {unknown} theme
+ * @returns {string} the `theme-color` value for that theme
+ */
+export function themeColorFor(theme) {
+  return isTheme(theme) ? THEME_COLORS[theme] : THEME_COLORS.dark;
+}
+
 const CODE_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const CODE_LENGTH = 10;
 const AVATAR_DATA_URL_PATTERN = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;

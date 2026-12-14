@@ -8,8 +8,28 @@
       name="description"
       content="OpenMeet is a peer-to-peer video meeting app. Start a call in one click, share a short code, and talk browser to browser. No account, no server, no upload."
     />
-    <meta name="theme-color" content="#05060b" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#08090b" />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      /* Set the theme before first paint so there is no flash of the wrong one.
+         js/theme.js takes over once the modules load. */
+      (function () {
+        try {
+          var saved = JSON.parse(localStorage.getItem('openmeet.settings.v1') || '{}').theme;
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark';
+          document.documentElement.dataset.theme = theme;
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#08090b');
+        } catch (error) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="icons/icon-192.png" sizes="192x192" type="image/png" />
@@ -41,9 +61,9 @@
     <a class="skip-link" href="#join">Skip to join a meeting</a>
 
     <div class="home__backdrop" aria-hidden="true">
-      <span class="orb orb--violet"></span>
-      <span class="orb orb--teal"></span>
-      <span class="orb orb--rose"></span>
+      <span class="orb orb--1"></span>
+      <span class="orb orb--2"></span>
+      <span class="orb orb--3"></span>
     </div>
 
     <header class="site-head">
@@ -57,7 +77,19 @@
       <nav class="site-head__nav" aria-label="Primary">
         <a class="site-head__link" href="#features">Features</a>
         <a class="site-head__link" href="#how">How it works</a>
-        <a class="site-head__link" href="#privacy">Privacy</a>
+        <a class="site-head__link" href="#faq">FAQ</a>
+        <a class="site-head__link" href="#contact">Contact</a>
+        <button
+          class="theme-toggle"
+          type="button"
+          data-theme-toggle
+          aria-label="Switch to light theme"
+          aria-pressed="false"
+          title="Switch between dark and light"
+        >
+          <svg aria-hidden="true"><use href="icons/sprite.svg#i-sun"></use></svg>
+          <span class="theme-toggle__label" data-theme-label>Dark theme</span>
+        </button>
         <button class="profile-chip" type="button" data-open-profile aria-label="Edit your profile">
           <span class="profile-chip__name" data-profile-name>Set your name</span>
           <span class="avatar" data-profile-avatar aria-hidden="true">?</span>
@@ -288,6 +320,148 @@
           </div>
         </div>
       </section>
+
+      <section class="section" id="faq" aria-labelledby="faq-title">
+        <div class="section__head">
+          <div>
+            <p class="section__kicker">Questions</p>
+            <h2 class="section__title" id="faq-title">Answers before you ask</h2>
+          </div>
+          <p class="section__lede">
+            The short version: nothing to install, nothing to sign up for, and nothing kept.
+          </p>
+        </div>
+
+        <div class="faq">
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              Is there really no server?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              There is no application server and no database. A small public signaling broker helps
+              browsers find each other, then audio, video, chat and reactions travel directly between
+              the people in the room. Nothing is relayed through a machine we control.
+            </p>
+          </details>
+
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              Do I need an account or an email address?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              No. You type a name, optionally add a photo, and that is your identity. Both are stored
+              in your own browser and shared only with the people in the meeting you joined.
+            </p>
+          </details>
+
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              How many people can join one meeting?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              Every participant connects to every other participant, so your upload bandwidth sets the
+              ceiling — roughly six to eight people on a typical home connection. Past eight, OpenMeet
+              warns you that quality may drop.
+            </p>
+          </details>
+
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              Someone cannot connect. What usually fixes it?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              Strict carrier-grade NAT — some mobile networks and locked-down corporate Wi-Fi — blocks
+              direct connections unless a TURN relay is configured. Everything else is covered by STUN.
+              See the <a href="README.md#using-a-private-broker-or-turn">README</a> for the one-line
+              change in <code>js/config.js</code>.
+            </p>
+          </details>
+
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              Can a meeting be recorded?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              Not by OpenMeet. There is no server position from which to record, and a silent recorder
+              would be worse than none. Your browser or operating system may still offer its own screen
+              recorder — that choice stays with the people in the room.
+            </p>
+          </details>
+
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              Does it work on a phone, and offline?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              Yes to both, within limits. OpenMeet is installable and its shell opens offline, but a
+              live meeting needs a network so the browsers can reach each other. The layout adapts to
+              small screens and respects reduced-motion settings.
+            </p>
+          </details>
+
+          <details class="faq__item reveal">
+            <summary class="faq__q">
+              Which theme does it use?
+              <span class="faq__marker" aria-hidden="true">+</span>
+            </summary>
+            <p class="faq__a">
+              Two: a dark theme in black and grey, and a light theme in white and yellow. It starts on
+              whichever your operating system prefers, and the switch in the header — or in this menu —
+              remembers your choice for next time.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section class="section" id="contact" aria-labelledby="contact-title" style="padding-top: 0">
+        <div class="contact">
+          <div>
+            <p class="section__kicker">Contact</p>
+            <h2 class="contact__title" id="contact-title">Talk to a human</h2>
+            <p class="contact__text">
+              Bugs, questions, feature ideas or a deployment that needs TURN configured — write in.
+              Include the meeting code and your browser if something misbehaved; that is usually enough
+              to reproduce it.
+            </p>
+            <ul class="contact__list">
+              <li>
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-bolt"></use></svg>
+                Replies usually within a couple of days
+              </li>
+              <li>
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-shield"></use></svg>
+                No newsletter, no marketing list, no sharing your address
+              </li>
+              <li>
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-globe"></use></svg>
+                Open to self-hosting and integration questions
+              </li>
+            </ul>
+          </div>
+
+          <div class="contact__card">
+            <span class="contact__avatar" aria-hidden="true">OM</span>
+            <a class="contact__mail" href="mailto:jaorawalamufaddal7@gmail.com" data-contact-mail>jaorawalamufaddal7@gmail.com</a>
+            <div class="contact__actions">
+              <a class="btn btn--primary" href="mailto:jaorawalamufaddal7@gmail.com?subject=OpenMeet%20feedback">
+                <svg class="btn__icon" aria-hidden="true"><use href="icons/sprite.svg#i-mail"></use></svg>
+                Email OpenMeet
+              </a>
+              <button class="btn btn--ghost" type="button" data-copy-contact>
+                <svg class="btn__icon" aria-hidden="true"><use href="icons/sprite.svg#i-copy"></use></svg>
+                Copy address
+              </button>
+            </div>
+            <p class="contact__note">jaorawalamufaddal7@gmail.com</p>
+          </div>
+        </div>
+      </section>
     </main>
 
     <footer class="site-foot">
@@ -295,8 +469,9 @@
       <nav class="site-foot__links" aria-label="Footer">
         <a href="#features">Features</a>
         <a href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
         <a href="#privacy">Privacy</a>
-        <a href="docs/meet-reference.md">Reference notes</a>
+        <a href="mailto:jaorawalamufaddal7@gmail.com">jaorawalamufaddal7@gmail.com</a>
       </nav>
     </footer>
 
@@ -340,8 +515,15 @@
         </div>
 
         <div class="drawer__section">
-          <p class="drawer__label">Preferences</p>
+          <p class="drawer__label">Settings</p>
           <ul class="drawer__list">
+            <li>
+              <button class="drawer__item" type="button" data-theme-row role="switch" aria-checked="false">
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-sun"></use></svg>
+                <span class="drawer__item-text">Light theme<small>White and yellow · dark is black and grey</small></span>
+                <span class="drawer__switch" aria-hidden="true" data-theme-switch></span>
+              </button>
+            </li>
             <li>
               <button class="drawer__item" type="button" data-toggle-sound role="switch" aria-checked="true">
                 <svg aria-hidden="true"><use href="icons/sprite.svg#i-volume"></use></svg>
@@ -360,13 +542,19 @@
         </div>
 
         <div class="drawer__section">
-          <p class="drawer__label">About</p>
+          <p class="drawer__label">About &amp; contact</p>
           <ul class="drawer__list">
             <li>
               <button class="drawer__item" type="button" data-show-about>
                 <svg aria-hidden="true"><use href="icons/sprite.svg#i-info"></use></svg>
                 <span class="drawer__item-text">How OpenMeet works<small>Architecture, limits, privacy</small></span>
               </button>
+            </li>
+            <li>
+              <a class="drawer__item" href="mailto:jaorawalamufaddal7@gmail.com">
+                <svg aria-hidden="true"><use href="icons/sprite.svg#i-mail"></use></svg>
+                <span class="drawer__item-text">Email us<small>jaorawalamufaddal7@gmail.com</small></span>
+              </a>
             </li>
             <li>
               <a class="drawer__item" href="README.md">
@@ -452,9 +640,14 @@
           Chat, reactions, filters and mic state travel over the same peer connections.
         </p>
         <p>
-          <strong>Limits to know:</strong> rooms are a full mesh, so they’re happiest up to about six
+          <strong>Limits to know:</strong> rooms are a full mesh, so they're happiest up to about six
           to eight people. Two networks behind strict carrier-grade NAT may need a TURN relay. There
-          is no waiting room or password — anyone with the code can join.
+          is no waiting room or password - anyone with the code can join.
+        </p>
+        <p>
+          <strong>Appearance:</strong> a dark theme in black and grey and a light theme in white and
+          yellow, switchable from the header, the menu or the meeting settings. Questions or bugs:
+          <a href="mailto:jaorawalamufaddal7@gmail.com" style="color: var(--accent-text)">jaorawalamufaddal7@gmail.com</a>.
         </p>
       </div>
       <div class="dialog__actions">

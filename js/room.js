@@ -12,6 +12,7 @@ import {
 import { CONFIG } from './config.js';
 import { loadProfile, loadSettings, saveProfile, saveSettings } from './store.js';
 import { paintAvatar, prepareAvatar } from './avatar.js';
+import { currentTheme, initTheme, setTheme } from './theme.js';
 import { MediaController } from './media.js';
 import { Mesh } from './mesh.js';
 import { TileManager } from './tiles.js';
@@ -767,6 +768,8 @@ function openSettings() {
   if (mirror) mirror.checked = settings.mirror;
   const sound = $('[data-settings-sound]');
   if (sound) sound.checked = settings.sound;
+  const theme = $('[data-settings-theme]');
+  if (theme) theme.checked = currentTheme() === 'light';
   const dialog = $('[data-settings-dialog]');
   if (dialog && !dialog.open) dialog.showModal();
 }
@@ -1102,6 +1105,10 @@ function bindSettings() {
     settings = saveSettings({ sound: event.target.checked });
     setSoundEnabled(settings.sound);
   });
+  $('[data-settings-theme]')?.addEventListener('change', (event) => {
+    settings = saveSettings({ theme: event.target.checked ? 'light' : 'dark' });
+    setTheme(settings.theme);
+  });
 }
 
 function bindProfile() {
@@ -1234,6 +1241,7 @@ function bindGlobal() {
 
 function boot() {
   setSoundEnabled(settings.sound);
+  initTheme();
   $('[data-role-badge]').textContent = isHost ? 'Host' : 'Guest';
 
   for (const node of $$('[data-code-label], [data-invite-code]')) {
