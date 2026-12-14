@@ -1,6 +1,7 @@
 import {
   APP_VERSION,
   extractMeetingCode,
+  formatCodeInput,
   generateMeetingCode,
   initialsFor,
   isValidMeetingCode,
@@ -194,14 +195,8 @@ function joinMeeting() {
 }
 
 function formatCodeField(field) {
-  const parsed = extractMeetingCode(field.value);
-  if (parsed) {
-    field.value = parsed;
-    return;
-  }
-  const letters = field.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, 10);
-  const groups = [letters.slice(0, 3), letters.slice(3, 7), letters.slice(7, 10)].filter(Boolean);
-  field.value = groups.join('-');
+  const { value } = formatCodeInput(field.value);
+  if (field.value !== value) field.value = value;
 }
 
 /* ------------------------------------------------------------------- bindings */
@@ -313,8 +308,22 @@ function prefillFromUrl() {
 function maybeAutoStart() {
   const params = new URLSearchParams(window.location.search);
   if (params.get('new') !== '1') return;
-  // PWA shortcut: go straight into a new room once the name is available.
-  window.setTimeout(createMeeting, 320);
+  // A PWA shortcut that also carries a code or link belongs to that meeting.
+  if (params.get('code') || params.get('join')) return;
+
+  // …and if the person starts typing or tapping in the join card, they are
+  // joining, not creating: never yank them into a new room.
+  let cancelled = false;
+  const cancel = () => {
+    cancelled = true;
+  };
+  const input = $('#joinCode');
+  input?.addEventListener('input', cancel, { once: true });
+  $('[data-join-form]')?.addEventListener('pointerdown', cancel, { once: true });
+
+  window.setTimeout(() => {
+    if (!cancelled) createMeeting();
+  }, 320);
 }
 
 function bindStatic() {

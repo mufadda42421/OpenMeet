@@ -10,6 +10,7 @@ import {
   mediaStateFor,
   meetingLink,
   permissionStateFromError,
+  resolveJoinMode,
   sanitizeChatText,
   sanitizeName,
 } from './core.js';
@@ -36,17 +37,19 @@ import {
 /* ------------------------------------------------------------------ context */
 
 const params = new URLSearchParams(window.location.search);
-const wantsHost = params.get('host') === '1';
-let code = extractMeetingCode(params.get('code') || '');
+const joinMode = resolveJoinMode({ code: params.get('code'), host: params.get('host') });
+let code = joinMode.code;
 
-if (!code && wantsHost) {
+if (joinMode.mode === 'host' && !code) {
   code = generateMeetingCode();
   const url = new URL(window.location.href);
   url.searchParams.set('code', code);
   window.history.replaceState(null, '', url);
 }
 
-const isHost = Boolean(code) && wantsHost;
+// A supplied code that does not parse must never turn into a different room.
+const invalidCode = joinMode.mode === 'invalid';
+const isHost = joinMode.mode === 'host' && Boolean(code);
 const hostId = code ? hostPeerId(code) : '';
 
 let profile = loadProfile();
@@ -1076,6 +1079,19 @@ function handlePlaybackBlocked() {
 function onMeshError(error) {
   const message = error?.message || 'The meeting had a connection problem.';
   if (error?.code === 'unavailable-id') {
+    // This happens when a link carrying `host=1` is opened on a second device —
+    // the address bar of the original host is the most copyable thing in the app.
+    // The code is already owned, so the honest move is to join it as a guest
+    // rather than make the person decode a modal and press Rejoin.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('host') === '1') {
+      url.searchParams.delete('host');
+      // They already pressed Join once; come back in and finish the job.
+      url.searchParams.set('autostart', '1');
+      toast('That room is already open, so you are joining as a guest.', 'info');
+      window.location.replace(url.toString());
+      return;
+    }
     retryAsGuest = true;
     leaving = true;
     mesh?.destroy();
@@ -1458,8 +1474,10 @@ function boot() {
 
   if (!code) {
     showEnded({
-      title: 'That link has no meeting code',
-      text: 'Check the invite link, or go home and start a new meeting.',
+      title: invalidCode ? 'That link is not a meeting code' : 'That link has no meeting code',
+      text: invalidCode
+        ? 'The code in this link does not look like abc-defg-hij, so OpenMeet did not open a room. Re-copy the code from the host, or start a new meeting.'
+        : 'Check the invite link, or go home and start a new meeting.',
       rejoin: false,
     });
     return;
@@ -1502,13 +1520,24 @@ function boot() {
     );
   }
 
-  initLobby().catch((error) => {
-    // Media setup must never leave the lobby on its static markup.
-    console.error('OpenMeet: media setup failed', error);
-    toast('Camera and microphone are unavailable. You can still join to chat and react.', 'error');
-    paintDevices();
-    paintPreview();
-  });
+  initLobby()
+    .then(() => {
+      // Return visit from the "someone else is hosting this" fallback: the person
+      // already pressed Join once, so do not make them press it again.
+      const auto = params.get('autostart') === '1';
+      if (!auto) return;
+      const clean = new URL(window.location.href);
+      clean.searchParams.delete('autostart');
+      window.history.replaceState(null, '', clean);
+      if (profile.name) joinMeeting();
+    })
+    .catch((error) => {
+      // Media setup must never leave the lobby on its static markup.
+      console.error('OpenMeet: media setup failed', error);
+      toast('Camera and microphone are unavailable. You can still join to chat and react.', 'error');
+      paintDevices();
+      paintPreview();
+    });
 }
 
 boot();

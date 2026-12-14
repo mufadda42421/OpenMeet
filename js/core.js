@@ -76,6 +76,52 @@ export const MEDIA_STATES = Object.freeze([
 ]);
 
 /**
+ * Format what someone is typing into a meeting-code field.
+ *
+ * Grouping is a convenience, never a correction: if the input holds more than a
+ * code's worth of letters, it is returned untouched so validation can fail.
+ * Truncating it to ten letters would quietly produce a *different valid code* and
+ * drop the person into a stranger's empty room.
+ *
+ * @param {unknown} input
+ * @returns {{value: string, valid: boolean}}
+ */
+export function formatCodeInput(input) {
+  const raw = typeof input === 'string' ? input : '';
+  const parsed = extractMeetingCode(raw);
+  if (parsed) return { value: parsed, valid: true };
+
+  const letters = raw.toLowerCase().replace(/[^a-z]/g, '');
+  if (letters.length > CODE_LENGTH) return { value: raw.trim(), valid: false };
+  const groups = [letters.slice(0, 3), letters.slice(3, 7), letters.slice(7, 10)].filter(Boolean);
+  return { value: groups.join('-'), valid: false };
+}
+
+/**
+ * Decide how to open a meeting page, so a link can never silently become a
+ * different room.
+ *
+ * `host=1` is how a created meeting is opened — and it ends up in the address
+ * bar, so people copy it. If such a link arrives with a code that does not
+ * parse, generating a fresh code would put the newcomer in a brand-new room
+ * while their friend waits in the real one. Reject it instead.
+ *
+ * @param {{code?: unknown, host?: unknown}} [params] raw query values
+ * @returns {{mode: 'host' | 'guest' | 'invalid', code: string}}
+ */
+export function resolveJoinMode(params = {}) {
+  const rawCode = typeof params.code === 'string' ? params.code : '';
+  const code = extractMeetingCode(rawCode);
+  const wantsHost = params.host === true || params.host === '1';
+
+  if (code) return { mode: wantsHost ? 'host' : 'guest', code };
+  // No code at all: a host launch legitimately starts a new meeting.
+  if (wantsHost && rawCode.trim() === '') return { mode: 'host', code: '' };
+  // A code was supplied but it is not a code. Never invent a replacement.
+  return { mode: 'invalid', code: '' };
+}
+
+/**
  * Phones matter here: the steps for undoing a block are completely different on
  * iOS, Android and desktop, and getting them wrong is worse than saying nothing.
  * @param {unknown} userAgent
