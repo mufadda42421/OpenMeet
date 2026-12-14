@@ -26,7 +26,10 @@ A WebSocket server on the host machine only works if every guest can reach that 
 4. The host replies with a roster of everyone currently connected.
 5. The guest opens a data connection + media call to each roster member.
 6. State (mic, camera, hand, filter, name, avatar) travels over data channels; track swaps handle screen sharing and device changes.
-7. Host leaving ends the meeting for everyone (guests receive an `end` message or host disconnect).
+7. Leaving: a guest leaving just drops its links; the room continues. A host that
+   leaves is asked whether to end the meeting for everyone — only an explicit end
+   broadcasts `end`. If the host's tab reloads or blips instead, guests keep the
+   room open and redial the host ID with backoff until it answers.
 
 ## Feature checklist
 
@@ -76,7 +79,9 @@ icons/                        generated PWA icons
 scripts/serve.js              local static server
 scripts/generate-icons.ps1    reproducible icon generation
 tests/core.test.js            unit tests for core.js
+tests/media.test.js           unit tests for the media controller guard + state
 docs/meet-reference.md        reference study + parity table
+docs/releases/1.0.0/tdd-report.md  what the tests prove, with RED/GREEN evidence
 README.md                     usage, limits, architecture
 ```
 

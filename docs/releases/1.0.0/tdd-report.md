@@ -1,0 +1,152 @@
+# OpenMeet 1.0.0 — TDD evidence report
+
+Written per the `tdd-workflow` skill (Step 8). It records what the tests prove, the
+commands that were actually run, and the gaps that remain.
+
+- **Source plan:** [PLAN.md](../../../PLAN.md) (approved architecture + file checklist),
+  reference study in [docs/meet-reference.md](../../meet-reference.md).
+- **Test runner:** Node's built-in runner — `npm test` → `node --test "tests/**/*.test.js"`.
+  No dependencies, no build step.
+- **Branch:** `main`. Checkpoints: `727b557 chore: establish baseline`, `545c067 test: define core logic contract and RED checkpoint`, `fdd0f2d feat: implement tested core logic (GREEN 20/20)`, plus the feature commits listed under [Merge evidence](#merge-evidence).
+
+## User journeys
+
+1. As a host, I want a meeting code without signing up, so I can start a call in seconds.
+2. As a guest, I want to join by code with just a name, so I never create an account.
+3. As a participant, I want to mute, hide my camera, raise my hand, react, filter my
+   video and share my screen, so I can take part the way I need to.
+4. As someone with no camera or no permission, I want to join anyway and chat, so a
+   missing device never blocks the meeting.
+5. As a participant whose host reloaded their tab, I want to stay in the room and be
+   reconnected, so a blip does not kick me out.
+6. As a mobile user, I want the app to install and work offline for the shell, so it
+   behaves like an app.
+7. As a security-conscious user, I want incoming names, chat and avatars validated, so
+   a peer cannot inject markup or an unsafe image.
+
+## Task report
+
+| Task | Execution summary | Command run | Observed result |
+| --- | --- | --- | --- |
+| Pure logic contract | Code normalization/generation, name + chat sanitizing, filter mapping, avatar data-URL safety, signal parsing | `npm test` | 20/20 pass (RED checkpoint `545c067`, GREEN `fdd0f2d`) |
+| Media permission guard | A suppressed browser permission prompt must not hang the lobby | `npm test` | 5 cases pass; behavioral RED/GREEN below |
+| Screen-share errors | Screen-share failures get screen-specific copy, not camera copy | `npm test` | pass |
+| Device switching | Mic/camera swap keeps mute state, releases the old track, filters output devices | `npm test` | pass |
+| Mesh host redial | A guest reconnects when the host's tab reloads | live two-tab run (below) | automatic reconnect, no user action |
+| Room UI | Panel, toasts, hand banner, chat, pin, filters, dialogs | live two-tab run (below) | all behaviours confirmed |
+| PWA | Service worker + shell usable over `127.0.0.1` | live tab run (below) | `openmeet-v2` active, 25 entries, 0 missing |
+
+### RED → GREEN evidence: the permission guard
+
+Before the fix, `MediaController.init()` awaited `getUserMedia` directly. Observed live
+in the in-app browser: the lobby sat on its static markup forever — buttons on their
+HTML defaults, no toast, no device list, so the user could not tell what was wrong.
+
+RED, pre-fix code path (guard disabled), with a `getUserMedia` that never settles:
+
+```
+pre-fix (no guard): init() never resolves -> lobby stays on its static markup
+fixed (guard 150ms): {"ok":false,"error":"Camera and microphone did not respond. Check the permission prompt in your browser, then reload."}
+```
+
+GREEN after the fix, the same hanging request now gives up and the lobby reports it:
+
+```
+✔ gives up with a TimeoutError when the permission prompt never answers
+✔ releases a stream that arrives after the timeout
+```
+
+### RED → GREEN evidence: host redial
+
+Before the fix, a host reload left guests stranded — the guest stayed on one tile and
+never reconnected (observed live; the debug trace showed the guest dialing once and the
+peer-level `peer-unavailable` error tearing its room down). After the fix, the guest
+reconnects on its own:
+
+```
+guest before host reload: 2 :: Sara (You),Husain
+[guest sees] Host connection lost. Reconnecting…
+guest after host rejoined: 2 :: Sara (You),Husain      (no user action, no ended overlay)
+host after reconnect:      2 :: Husain (You),Sara
+```
+
+## Test specification
+
+| # | What is guaranteed | Test | Type | Result | Evidence |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Meeting codes are normalized to `abc-defg-hij` and generated only from the safe alphabet | `tests/core.test.js` | unit | PASS | `npm test` |
+| 2 | A meeting link never leaks host mode | `tests/core.test.js:meetingLink` | unit | PASS | `npm test` |
+| 3 | Display names are trimmed, length-capped and stripped of control input | `tests/core.test.js:sanitizeName` | unit | PASS | `npm test` |
+| 4 | Chat keeps line breaks, drops control input and caps size | `tests/core.test.js:sanitizeChatText` | unit | PASS | `npm test` |
+| 5 | Only the whitelisted filters and reactions are accepted | `tests/core.test.js` | unit | PASS | `npm test` |
+| 6 | An avatar must be a bounded base64 raster data URL — SVG and `javascript:` are rejected | `tests/core.test.js:isSafeAvatarDataUrl` | unit | PASS | `npm test` |
+| 7 | Signaling payloads must be bounded JSON objects | `tests/core.test.js:parseSignal` | unit | PASS | `npm test` |
+| 8 | A permission prompt that never answers fails with `TimeoutError` instead of hanging the lobby | `tests/media.test.js` | unit | PASS | `npm test` |
+| 9 | A stream granted after the timeout is stopped, so the camera is not left on | `tests/media.test.js` | unit | PASS | `npm test` |
+| 10 | With the guard disabled the controller waits indefinitely (documents the option) | `tests/media.test.js` | unit | PASS | `npm test` |
+| 11 | Mic/camera report live only when a track exists and is switched on | `tests/media.test.js` | unit | PASS | `npm test` |
+| 12 | Destroy releases the stream and clears both toggles | `tests/media.test.js` | unit | PASS | `npm test` |
+| 13 | Screen sharing composes outbound audio + screen video and restores the camera on stop | `tests/media.test.js` | unit | PASS | `npm test` |
+| 14 | Switching mic keeps the mute state and stops the previous track | `tests/media.test.js` | unit | PASS | `npm test` |
+| 15 | Device errors are reported, never thrown; output devices are not offered as capture devices | `tests/media.test.js` | unit | PASS | `npm test` |
+| 16 | Screen-share and camera failures get different, actionable messages | `tests/media.test.js` | unit | PASS | `npm test` |
+| 17 | Two browsers form a room: both show 2 tiles with the right names and roster | manual, two tabs | E2E | PASS | `2 :: Husain (You),Sara` / `2 :: Sara (You),Husain` |
+| 18 | Chat reaches peers, raises an unread badge, and clears it when the panel opens | manual, two tabs | E2E | PASS | badge `1` → hidden, message text visible |
+| 19 | Hand raise shows the host banner; *Lower all* lowers it everywhere | manual, two tabs | E2E | PASS | `Sara raised a hand · Lower all` → banner hidden, guest label back to `Raise hand` |
+| 20 | A remote participant's filter is applied to their tile | manual, two tabs | E2E | PASS | guest `noir` → host tile filter `grayscale(1) contrast(1.15)` |
+| 21 | Tiles attach live video, mirror self-view, show mic/hand/host badges, and clear on stream loss | temporary synthetic-media harness (deleted) | unit-in-browser | PASS | 3 tiles, `readyState 4`, `320px`, `is-on`, per-tile filters, badges, pin/unpin, `removePeer` drops the tile |
+| 22 | The panel behaves as a bottom sheet below 900 px and is inert when closed | manual, 794×574 viewport | E2E | PASS | `y=126 h=448 w=794`, `border-top 1px`, radius `20px`; closed `translateY(456px)`, hit test lands on the tile behind |
+| 23 | Toasts never cover the dock or the open sheet | manual, measured | E2E | PASS | dock top 496 vs toast bottom 478; sheet open → toast top 76 |
+| 24 | A guest reconnects on its own after the host's tab reloads | manual, two tabs | E2E | PASS | timeline above |
+| 25 | Explicitly ending from the host closes the room for guests; a guest leaving does not disturb the host | manual, two tabs | E2E | PASS | guest `The host ended the meeting`; host stayed with 1 tile when the guest left |
+| 26 | Keyboard shortcuts M/V/H/C/P/R/F work and Escape closes overlays | manual + `press` | E2E | PASS | `R` tray `aria-expanded=true`, `C` opens chat, `Esc` closes, `P` reports a blocked screen share, `F` requests fullscreen |
+| 27 | The PWA shell registers and precaches completely | manual | E2E | PASS | `active: activated`, cache `openmeet-v2`, 25 entries, `missing: []`, `controller: true` |
+| 28 | Pages render with no console errors and no horizontal overflow | manual, home/lobby/room | E2E | PASS | `messages: []` on all three tabs; `overflowX: false` |
+
+## Coverage
+
+`npm run test:coverage` → `node --test --experimental-test-coverage`:
+
+```
+file       | line % | branch % | funcs % | uncovered lines
+config.js  | 100.00 |   100.00 |  100.00 |
+core.js    |  98.58 |    92.31 |  100.00 | 66-67 251-252
+media.js   |  74.55 |    76.60 |   81.82 | 126-200 215-221 262-263 277-281 285-289 308-309 313-315 364
+all files  |  85.91 |    84.41 |   88.68 |
+```
+
+Test totals: **36 tests, 6 suites, 36 pass, 0 fail** (~0.7 s).
+
+### Known gaps (deliberate)
+
+- **`js/mesh.js`, `js/tiles.js`, `js/room.js`, `js/home.js`, `js/ui.js`, `js/avatar.js`,
+  `js/store.js`, `js/sw.js` have no unit tests.** They are DOM/WebRTC/PeerJS-bound; the
+  modules are covered by the manual E2E rows above instead. Rows 17–28 are the substitute
+  evidence, and are honest about being manual.
+- **`media.js:126-200` (`init`) and `215-221` (`_bindDeviceListener`)** need a browser's
+  device stack; the guard they depend on is unit tested.
+- **`core.js:66-67, 251-252`** are defensive branches (unreachable-input guards).
+- **Screen sharing, recording and true device hot-swap were not exercised end-to-end**
+  in this environment: the test browser denies both camera and screen capture, so those
+  paths were verified at unit level only (rows 13, 26) plus the blocked-permission copy.
+- **Dark-mode, iOS Safari and hardware TURN paths are unverified.** No device access.
+- **The in-app browser has no camera/mic permission**, so the real-media E2E run used the
+  synthetic-media harness (row 21) or joined without media (rows 17–20, 22–26).
+
+## Merge evidence
+
+All RED/GREEN detail above is preserved here and in the commit bodies, so squashing the
+feature commits keeps the proof readable.
+
+- `727b557` chore: baseline
+- `545c067` test: core logic contract + RED checkpoint
+- `fdd0f2d` feat: tested core logic (GREEN 20/20)
+- feature commits for the app shell, behaviour, media tests and docs (see `git log`)
+
+Reproduce everything in this report with:
+
+```bash
+npm test
+npm run test:coverage
+npm start   # then open two windows against http://127.0.0.1:4173
+```
