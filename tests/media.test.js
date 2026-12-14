@@ -293,6 +293,107 @@ describe('MediaController media state', () => {  it('reports mic and camera as l
   });
 });
 
+describe('MediaController.capability', () => {
+  it('reports the origin and the API together', () => {
+    globalThis.window.isSecureContext = false;
+    globalThis.navigator.mediaDevices = {};
+    assert.deepEqual(MediaController.capability(), { secure: false, hasGetUserMedia: false });
+
+    globalThis.window.isSecureContext = true;
+    globalThis.navigator.mediaDevices = { getUserMedia: () => {} };
+    assert.deepEqual(MediaController.capability(), { secure: true, hasGetUserMedia: true });
+  });
+});
+
+describe('MediaController.queryPermission', () => {
+  function withPermissions(answers) {
+    globalThis.navigator.permissions = {
+      query: async ({ name }) => ({ state: answers[name] ?? 'prompt' }),
+    };
+  }
+
+  it('combines the camera and microphone answers', async () => {
+    withPermissions({ camera: 'granted', microphone: 'granted' });
+    assert.equal(await new MediaController().queryPermission(), 'granted');
+
+    withPermissions({ camera: 'prompt', microphone: 'granted' });
+    assert.equal(await new MediaController().queryPermission(), 'prompt');
+
+    withPermissions({ camera: 'denied', microphone: 'granted' });
+    assert.equal(
+      await new MediaController().queryPermission(),
+      'denied',
+      'a denied camera still means we cannot send video',
+    );
+  });
+
+  it('says unknown when the browser has no Permissions API', async () => {
+    globalThis.navigator.permissions = undefined;
+    assert.equal(await new MediaController().queryPermission(), 'unknown');
+  });
+
+  it('survives a query that throws', async () => {
+    globalThis.navigator.permissions = {
+      query: async () => {
+        throw new Error('unsupported name');
+      },
+    };
+    assert.equal(await new MediaController().queryPermission(), 'unknown');
+  });
+});
+
+describe('MediaController.init on a phone over plain http', () => {
+  it('refuses without asking, and says why', async () => {
+    let asked = 0;
+    globalThis.window.isSecureContext = false;
+    globalThis.navigator.mediaDevices = {
+      getUserMedia: async () => {
+        asked += 1;
+        return fakeStream([]);
+      },
+      enumerateDevices: async () => [],
+    };
+
+    const result = await new MediaController().init({});
+
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'insecure', 'the UI needs this to explain the real cause');
+    assert.match(result.error, /https/i);
+    assert.equal(asked, 0, 'asking would be pointless: the browser hides the API');
+  });
+
+  it('reports codes the UI can map onto permission states', async () => {
+    globalThis.window.isSecureContext = true;
+    globalThis.navigator.mediaDevices = {
+      getUserMedia: async () => {
+        const error = new Error('denied');
+        error.name = 'NotAllowedError';
+        throw error;
+      },
+      enumerateDevices: async () => [],
+    };
+    assert.equal((await new MediaController().init({})).code, 'blocked');
+
+    globalThis.navigator.mediaDevices = {
+      enumerateDevices: async () => [],
+    };
+    assert.equal((await new MediaController().init({})).code, 'unsupported');
+  });
+
+  it('reports success with a code of ok', async () => {
+    globalThis.window.isSecureContext = true;
+    globalThis.navigator.mediaDevices = {
+      getUserMedia: async () => fakeStream([fakeTrack('audio'), fakeTrack('video')]),
+      enumerateDevices: async () => [{ kind: 'audioinput', deviceId: 'a', label: 'Mic' }],
+    };
+
+    const result = await new MediaController().init({});
+
+    assert.equal(result.ok, true);
+    assert.equal(result.code, 'ok');
+  });
+});
+
 describe('friendlyError', () => {
   it('explains every failure a person can act on', () => {
     assert.match(friendlyError({ name: 'NotAllowedError' }), /permission was blocked/i);
