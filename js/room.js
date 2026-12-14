@@ -330,7 +330,12 @@ async function initLobby() {
   media.onDevicesChanged = () => paintDevices();
   media.onOutboundVideoChanged = handleOutboundVideoChange;
   media.onOutboundAudioChanged = ({ track }) => {
-    if (joined && mesh) mesh.replaceOutgoingTrack(track);
+    if (joined && mesh) {
+      mesh.replaceOutgoingTrack(track);
+      // A call answered before the microphone existed has no audio sender at
+      // all, and PeerJS will not renegotiate — rebuild it so this person is heard.
+      mesh.syncOutgoing();
+    }
     if (joined) renderSelf();
   };
 
@@ -467,6 +472,7 @@ async function togglePresent() {
 function handleOutboundVideoChange({ track, isScreen }) {
   if (joined && mesh) {
     mesh.replaceOutgoingVideo(track);
+    mesh.syncOutgoing();
     mesh.currentFilter = activeFilter;
     mesh.sendState({ presenting: isScreen, filter: activeFilter });
   }
@@ -889,13 +895,27 @@ async function joinMeeting() {
     toast('Meeting started. Share the code or invite link.', 'success');
   } else {
     toast('You are in. Say hello.', 'success');
+    // Being "in" is not the same as being connected: if the host has not joined
+    // yet, keep saying so instead of leaving an empty room with no explanation.
+    if (!hostConnected()) showConnecting('Waiting for the host', 'The room opens as soon as the host clicks Join now.');
   }
   updatePeople();
   paintSoundPrompt();
+  // Calls placed before our media existed carry no audio track; repair them now.
+  mesh?.syncOutgoing();
 
   if (!media.localStream) {
     toast('You joined without camera or mic. You can still use chat and reactions.', 'info');
+  } else if (!media.hasAudio) {
+    toast('No microphone is available, so other people cannot hear you. Check the device, then reload.', 'error');
   }
+}
+
+/** Is the guest actually connected to the host (or are we the host)? */
+function hostConnected() {
+  if (isHost) return true;
+  if (!mesh) return false;
+  return mesh.getPeers().some((peer) => peer.host === true);
 }
 
 /* ------------------------------------------------------------------ permissions */
@@ -1012,6 +1032,11 @@ async function requestMedia({ announce = false } = {}) {
   paintDevices();
   paintPreview();
   if (joined) renderSelf();
+  if (joined && mesh && result.ok) {
+    // The microphone may have arrived after the call was answered; without this
+    // the other side would never hear this person.
+    mesh.syncOutgoing();
+  }
   return result;
 }
 
@@ -1020,7 +1045,11 @@ async function requestMedia({ announce = false } = {}) {
 function paintSoundPrompt() {
   const prompt = $('[data-sound-prompt]');
   if (!prompt) return;
-  prompt.hidden = !soundBlocked || !joined;
+  // Base the control on what is actually happening, not on a one-off event:
+  // a remote tile that exists but is not playing means the phone cannot hear it.
+  const report = tiles?.playbackReport() ?? { total: 0, blocked: false };
+  const blocked = soundBlocked || report.blocked;
+  prompt.hidden = !joined || !blocked || report.total === 0;
 }
 
 /**
@@ -1030,13 +1059,13 @@ function paintSoundPrompt() {
  */
 async function enableSound() {
   const played = (await tiles?.resumePlayback()) !== false;
-  soundBlocked = !played;
+  const report = tiles?.playbackReport() ?? { blocked: false };
+  soundBlocked = !played || report.blocked;
   paintSoundPrompt();
-  if (played) toast('Sound is on.', 'success');
+  if (!soundBlocked) toast('Sound is on.', 'success');
 }
 
 function handlePlaybackBlocked() {
-  if (soundBlocked) return;
   soundBlocked = true;
   paintSoundPrompt();
   toast('Tap “Tap to hear the meeting” to allow sound.', 'info');
@@ -1121,7 +1150,12 @@ function leaveMeeting({ hostEnd = false } = {}) {
 /* -------------------------------------------------------------------- bindings */
 
 function wireMesh(instance) {
-  instance.on('peer', () => syncPeers());
+  instance.on('peer', () => {
+    // The host arriving is what makes a guest's room real.
+    if (!isHost && hostConnected()) hideConnecting();
+    if (joined && hostConnected()) hideConnecting();
+    syncPeers();
+  });
   instance.on('roster', () => syncPeers());
   instance.on('stream', () => syncPeers());
   instance.on('left', (payload) => {
@@ -1150,7 +1184,14 @@ function wireMesh(instance) {
   });
   instance.on('ended', onHostEnded);
   instance.on('error', onMeshError);
-  instance.on('status', (payload) => toast(payload.message, 'info'));
+  instance.on('status', (payload) => {
+    toast(payload.message, 'info');
+    // Waiting for a host that has not pressed "Join now" is a state, not an
+    // error: keep it on screen until the room is actually live.
+    if (payload.waiting || !hostConnected()) {
+      showConnecting(payload.waiting ? 'Waiting for the host' : 'Connecting…', payload.message);
+    }
+  });
 }
 
 function bindLobby() {
@@ -1328,6 +1369,9 @@ function bindRejoin() {
     else url.searchParams.delete('host');
     window.location.replace(url.toString());
   });
+  // The connecting overlay can sit there while a guest waits for the host, so it
+  // needs a way out that is not "close the tab".
+  $('[data-cancel-connecting]')?.addEventListener('click', () => leaveMeeting({ hostEnd: false }));
 }
 
 function bindGlobal() {
@@ -1433,8 +1477,8 @@ function boot() {
   const hint = $('[data-lobby-hint]');
   if (hint) {
     hint.textContent = isHost
-      ? 'You are the host. Anyone with this code can join — there is no waiting room.'
-      : 'Anyone with the meeting code can join. There is no waiting room.';
+      ? 'You are the host. The code goes live when you press Join now — after that, anyone with it can walk in. There is no waiting room.'
+      : 'The host has to be in the room before this code works. If they are not, you will wait here until they join. There is no waiting room.';
   }
 
   paintProfiles();

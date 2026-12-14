@@ -242,6 +242,21 @@ export class TileManager {
     }
   }
 
+  /** @param {string} id */
+  playbackReport() {
+    let total = 0;
+    let playing = 0;
+    for (const record of this.tiles.values()) {
+      // The self-view is muted by design, so it can never be the reason someone
+      // cannot hear the room.
+      if (record.self) continue;
+      if (!record.video.srcObject) continue;
+      total += 1;
+      if (!record.video.paused && !record.video.ended) playing += 1;
+    }
+    return { total, playing, blocked: total > 0 && playing < total };
+  }
+
   /**
    * Retry playback on every tile. Mobile browsers refuse unmuted autoplay until
    * the page has seen a real tap, and every *new* participant can be blocked

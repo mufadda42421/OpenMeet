@@ -129,6 +129,25 @@ export function permissionStateFromError(code) {
   }
 }
 
+/**
+ * Which of our current tracks a media call is still missing.
+ *
+ * A WebRTC call only carries the tracks present when it was offered or answered,
+ * and PeerJS does not renegotiate after `addTrack`. So a call answered while the
+ * microphone was still being granted stays silent in that direction forever —
+ * the other side hears nothing even though its own audio arrives fine.
+ *
+ * @param {{hasAudio?: boolean, hasVideo?: boolean, senderKinds?: string[]}} [info]
+ * @returns {Array<'audio' | 'video'>} kinds that must be added by rebuilding the call
+ */
+export function missingOutgoingKinds(info = {}) {
+  const senderKinds = Array.isArray(info.senderKinds) ? info.senderKinds : [];
+  const wanted = [];
+  if (info.hasAudio === true) wanted.push('audio');
+  if (info.hasVideo === true) wanted.push('video');
+  return wanted.filter((kind) => !senderKinds.includes(kind));
+}
+
 const BLOCKED_STEPS = Object.freeze({
   ios: Object.freeze([
     'Tap the “aA” or the padlock in the address bar.',

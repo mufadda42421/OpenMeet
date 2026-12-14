@@ -3,6 +3,7 @@ import {
   filterCss,
   isAllowedReaction,
   isSafeAvatarDataUrl,
+  missingOutgoingKinds,
   sanitizeChatText,
   sanitizeName,
 } from './core.js';
@@ -57,6 +58,8 @@ export class Mesh {
     this._pendingRoster = [];
     /** Set when the host explicitly ended the room, so we stop redialing. */
     this.ended = false;
+    /** A guest that has never reached the host is "waiting", not "reconnecting". */
+    this._everReachedHost = false;
     /** Mirror of the local room state, kept here so every hello/state message is complete. */
     this.handRaised = false;
     this.currentFilter = 'none';
@@ -135,9 +138,11 @@ export class Mesh {
 
       peer.on('error', (error) => {
         const type = error?.type || '';
-        // While a guest is reconnecting, "peer-unavailable" just means the host
-        // has not re-registered yet. Keep retrying instead of tearing the room down.
-        if (type === 'peer-unavailable' && !this.isHost && this._redialAttempt > 0) {
+        const namesHost = String(error?.message || '').includes(this.hostId);
+        // "peer-unavailable" for the host usually just means it has not finished
+        // registering — a host still in the lobby, a slow broker, a reload. Wait
+        // and retry instead of telling the guest the code is wrong.
+        if (type === 'peer-unavailable' && !this.isHost && (namesHost || this._redialAttempt > 0)) {
           window.clearTimeout(this._hostTimer);
           this._scheduleRedial();
           return;
@@ -190,21 +195,30 @@ export class Mesh {
         this._scheduleRedial();
         return;
       }
-      this.emit('error', {
-        message: 'Could not reach that meeting. Check the code, or ask the host to keep their tab open.',
-        fatal: true,
-        code: 'peer-unavailable',
-      });
+      // A first dial that times out means "not there yet", not "wrong code": the
+      // host may still be in the lobby or a slow broker may be catching up.
+      this._scheduleRedial();
     }, quiet ? HOST_REDIAL_TIMEOUT_MS : CONFIG.hostConnectTimeoutMs);
   }
 
   /**
    * A guest whose host connection dropped retries a few times. Without this a
-   * host reload, Wi-Fi blip or sleeping laptop leaves guests stranded.
+   * host reload, Wi-Fi blip or sleeping laptop leaves guests stranded. The same
+   * budget covers a first join, so a host who has not pressed "Join now" yet no
+   * longer makes the code look broken.
    */
   _scheduleRedial() {
     if (this.destroyed || this.isHost || this.ended) return;
     if (this._redialAttempt >= HOST_REDIAL_DELAYS.length) {
+      if (!this._everReachedHost) {
+        this.emit('error', {
+          message:
+            'Could not reach that meeting. Check the code, and make sure the host has clicked "Join now" so the room is live.',
+          fatal: true,
+          code: 'peer-unavailable',
+        });
+        return;
+      }
       this.emit('status', {
         message: 'The host has left. You can keep talking with everyone still here.',
       });
@@ -214,7 +228,14 @@ export class Mesh {
     const first = this._redialAttempt === 0;
     this._redialAttempt += 1;
     // One message per outage; the later attempts stay quiet.
-    if (first) this.emit('status', { message: 'Host connection lost. Reconnecting…' });
+    if (first) {
+      this.emit('status', {
+        message: this._everReachedHost
+          ? 'Host connection lost. Reconnecting…'
+          : 'Waiting for the host to start the meeting…',
+        waiting: !this._everReachedHost,
+      });
+    }
     window.clearTimeout(this._redialTimer);
     this._redialTimer = window.setTimeout(() => {
       const existing = this.peers.get(this.hostId);
@@ -232,6 +253,7 @@ export class Mesh {
   _resetRedial() {
     window.clearTimeout(this._redialTimer);
     this._redialAttempt = 0;
+    this._everReachedHost = true;
   }
 
   /** @param {any} conn */
@@ -292,7 +314,12 @@ export class Mesh {
       this.emit('stream', { id, stream: remoteStream });
       this.emit('peer', this._publicPeer(id));
     });
-    call.on('close', () => this._dropPeer(id, 'call-closed'));
+    call.on('close', () => {
+      // A repaired call replaces the old one; the stale close must not wipe the
+      // state that the new call just installed.
+      if (state.call !== call) return;
+      this._dropPeer(id, 'call-closed');
+    });
     call.on('error', (error) => {
       this.emit('error', { message: `Media connection failed: ${error?.message || 'unknown error'}`, fatal: false });
     });
@@ -358,12 +385,15 @@ export class Mesh {
     });
   }
 
-  /** @param {string} id */
+  /**
+   * @param {string} id
+   * @returns {boolean} whether a call was placed
+   */
   _callPeer(id) {
-    if (!this.peer || this.destroyed) return;
+    if (!this.peer || this.destroyed) return false;
     const stream = this.media.getOutboundStream();
     const state = this._ensurePeer(id, {});
-    if (state.call) return;
+    if (state.call) return false;
 
     try {
       // An empty stream still opens a receive-only connection, so a guest who
@@ -379,6 +409,9 @@ export class Mesh {
         this.emit('peer', this._publicPeer(id));
       });
       call.on('close', () => {
+        // Same guard as the answering side: ignore the close of a call that has
+        // already been replaced by a repaired one.
+        if (state.call !== call) return;
         state.stream = null;
         state.call = null;
         this.emit('peer', this._publicPeer(id));
@@ -386,8 +419,10 @@ export class Mesh {
       call.on('error', () => {
         this.emit('status', { message: 'Media connection had trouble; audio may drop.' });
       });
+      return true;
     } catch {
       this.emit('error', { message: 'Media connection could not start.', fatal: false });
+      return false;
     }
   }
 
@@ -748,6 +783,58 @@ export class Mesh {
           this.emit('status', { message: 'A device switch did not apply to every participant.' });
         });
       }
+    }
+  }
+
+  /**
+   * Rebuild any call that is missing a track we now have.
+   *
+   * PeerJS does not renegotiate after `addTrack`, so a call answered while the
+   * microphone was still being granted would stay silent in that direction for
+   * the rest of the meeting. Re-calling creates a fresh offer that includes
+   * everything we currently send. Called after media arrives and after a device
+   * switch, never on a timer.
+   * @returns {number} how many calls were rebuilt
+   */
+  syncOutgoing() {
+    if (this.destroyed) return 0;
+    const outbound = this.media.getOutboundStream();
+    const hasAudio = Boolean(this.media.audioTrack);
+    const hasVideo = Boolean(outbound?.getVideoTracks().length);
+    if (!hasAudio && !hasVideo) return 0;
+
+    let repairs = 0;
+    for (const [id, state] of Array.from(this.peers.entries())) {
+      const connection = state.call?.peerConnection;
+      if (!connection || id === this.myId) continue;
+      const senderKinds = connection
+        .getSenders()
+        .map((sender) => sender.track?.kind)
+        .filter(Boolean);
+      const missing = missingOutgoingKinds({ hasAudio, hasVideo, senderKinds });
+      if (missing.length === 0) continue;
+      this._repairCall(id, state, missing);
+      repairs += 1;
+    }
+    return repairs;
+  }
+
+  /** @param {string} id @param {any} state @param {string[]} missing */
+  _repairCall(id, state, missing) {
+    const previous = state.call;
+    state.call = null;
+    state.stream = null;
+    try {
+      previous?.close();
+    } catch {
+      /* already gone */
+    }
+    this.emit('status', { message: 'Fixing a one-way audio or video connection…' });
+    this.emit('peer', this._publicPeer(id));
+    if (!this._callPeer(id)) {
+      // If the repair call cannot be placed the participant keeps the old
+      // (silent) path rather than disappearing, so say something useful.
+      this.emit('status', { message: `Could not restore ${missing.join(' and ')} for one participant.` });
     }
   }
 
