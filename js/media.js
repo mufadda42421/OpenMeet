@@ -122,6 +122,52 @@ export class MediaController {
     }).finally(() => window.clearTimeout(timer));
   }
 
+  /**
+   * Whether this page is allowed to ask for media at all. Phones opened over
+   * plain http:// on a LAN are not: the browser refuses before any prompt.
+   * @returns {boolean}
+   */
+  static isSecureOrigin() {
+    if (typeof window === 'undefined') return false;
+    // `isSecureContext` is true for https, localhost and 127.0.0.1.
+    return window.isSecureContext === true;
+  }
+
+  /**
+   * What the browser can say before we ask, for the prompt/blocked copy.
+   * @returns {{secure: boolean, hasGetUserMedia: boolean}}
+   */
+  static capability() {
+    return {
+      secure: MediaController.isSecureOrigin(),
+      hasGetUserMedia:
+        typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function',
+    };
+  }
+
+  /**
+   * Ask the Permissions API where we stand, when it knows. Chrome and Android
+   * answer for camera/microphone; Safari usually does not.
+   * @returns {Promise<'granted' | 'denied' | 'prompt' | 'unknown'>}
+   */
+  async queryPermission() {
+    const query = navigator.permissions?.query;
+    if (typeof query !== 'function') return 'unknown';
+    const states = [];
+    for (const name of ['camera', 'microphone']) {
+      try {
+        const status = await query.call(navigator.permissions, { name });
+        states.push(status?.state || 'unknown');
+      } catch {
+        states.push('unknown');
+      }
+    }
+    if (states.includes('denied')) return 'denied';
+    if (states.every((state) => state === 'granted')) return 'granted';
+    if (states.includes('prompt')) return 'prompt';
+    return 'unknown';
+  }
+
   async init(prefs = {}) {
     this.micId = prefs.micId || '';
     this.camId = prefs.camId || '';
@@ -131,7 +177,18 @@ export class MediaController {
     if (!navigator.mediaDevices?.getUserMedia) {
       return {
         ok: false,
+        code: 'unsupported',
         error: 'This browser cannot access camera or microphone. Use a current Chrome, Edge, Firefox or Safari.',
+        warning: '',
+      };
+    }
+
+    if (!MediaController.isSecureOrigin()) {
+      return {
+        ok: false,
+        code: 'insecure',
+        error:
+          'Camera and microphone need an https:// address (or localhost). On plain http:// the browser refuses before asking.',
         warning: '',
       };
     }
@@ -156,6 +213,7 @@ export class MediaController {
       if (kind === 'TimeoutError') {
         return {
           ok: false,
+          code: 'timeout',
           error: 'Camera and microphone did not respond. Check the permission prompt in your browser, then reload.',
           warning: '',
         };
@@ -173,6 +231,7 @@ export class MediaController {
       } else if (kind === 'NotAllowedError' || kind === 'SecurityError') {
         return {
           ok: false,
+          code: 'blocked',
           error:
             'Camera and microphone access was blocked. Allow permissions in your browser, then reload.',
           warning: '',
@@ -186,6 +245,7 @@ export class MediaController {
           this.localStream = null;
           return {
             ok: false,
+            code: 'unavailable',
             error: friendlyError(error),
             warning: '',
           };
@@ -196,7 +256,7 @@ export class MediaController {
     this.micEnabled = Boolean(this.audioTrack?.enabled);
     this.camEnabled = Boolean(this.cameraTrack?.enabled);
     await this.refreshDevices();
-    return { ok: Boolean(this.localStream), error: '', warning };
+    return { ok: Boolean(this.localStream), code: this.localStream ? 'ok' : 'unavailable', error: '', warning };
   }
 
   /** Re-enumerate and remember devices. */

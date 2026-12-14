@@ -120,6 +120,9 @@ export class TileManager {
     const video = /** @type {HTMLVideoElement} */ (
       el('video', { class: 'tile__video', autoplay: '', playsinline: '' })
     );
+    // Older iOS Safari only honours the prefixed attribute; without it remote
+    // video opens in the full-screen player instead of inside the tile.
+    video.setAttribute('webkit-playsinline', '');
     video.muted = self;
     video.playsInline = true;
 
@@ -239,6 +242,26 @@ export class TileManager {
     }
   }
 
+  /**
+   * Retry playback on every tile. Mobile browsers refuse unmuted autoplay until
+   * the page has seen a real tap, and every *new* participant can be blocked
+   * again, so the room calls this on a tap and whenever a stream stalls.
+   * @returns {Promise<boolean>} true when nothing is left blocked
+   */
+  async resumePlayback() {
+    let allPlaying = true;
+    for (const record of this.tiles.values()) {
+      if (!record.video.srcObject) continue;
+      try {
+        await record.video.play();
+      } catch {
+        allPlaying = false;
+      }
+    }
+    this.monitor.resume();
+    return allPlaying;
+  }
+
   /** @param {boolean} mirror */
   setMirror(mirror) {
     this.mirror = mirror !== false;
@@ -256,6 +279,9 @@ export class TileManager {
     }
     if (record.video.srcObject !== stream) {
       record.video.srcObject = stream;
+      // An unmuted remote stream is blocked until the page has a real gesture
+      // (Safari, and Chrome on Android with autoplay policies). Tell the room so
+      // it can offer a tap-to-hear control — every time, not just the first peer.
       record.video.play().catch(() => {
         if (!record.self) this.onPlaybackBlocked();
       });
