@@ -1,11 +1,15 @@
 import {
   FILTERS,
+  describeMediaPermission,
+  detectPlatform,
   extractMeetingCode,
   formatDuration,
   generateMeetingCode,
   hostPeerId,
   initialsFor,
+  mediaStateFor,
   meetingLink,
+  permissionStateFromError,
   sanitizeChatText,
   sanitizeName,
 } from './core.js';
@@ -64,8 +68,11 @@ let startedAt = 0;
 let timerId = 0;
 let pendingAvatar = null;
 let retryAsGuest = false;
-let playbackPromptShown = false;
 let crowdedNoticed = false;
+/** One of MEDIA_STATES: what the browser says about camera/microphone access. */
+let mediaState = 'prompt';
+/** True while a remote stream is known to be blocked from playing. */
+let soundBlocked = false;
 
 const knownPeers = new Map();
 
@@ -271,9 +278,18 @@ function paintPreview() {
   paintAvatar(avatar, profile, initialsFor);
   const placeholderText = $('[data-lobby-placeholder-text]');
   if (placeholderText) {
-    placeholderText.textContent = media.localStream
-      ? 'Your camera is off. You can join with audio only, or turn the camera on below.'
-      : 'Camera and microphone are unavailable. You can still join to chat and react.';
+    if (media.localStream) {
+      placeholderText.textContent =
+        'Your camera is off. You can join with audio only, or turn the camera on below.';
+    } else if (mediaState === 'insecure') {
+      // Saying "camera and microphone are unavailable" here sends people looking
+      // for a device problem; the real cause is the http:// address.
+      placeholderText.textContent =
+        'Your voice needs an https:// address. Over http:// the browser blocks the microphone before asking — you can still watch, listen and chat.';
+    } else {
+      placeholderText.textContent =
+        'Camera and microphone are unavailable. You can still join to chat and react.';
+    }
   }
   paintMediaButtons();
 }
@@ -318,16 +334,23 @@ async function initLobby() {
     if (joined) renderSelf();
   };
 
-  const result = await media.init({ micId: settings.micId, camId: settings.camId });
-  if (!result.ok) toast(result.error, 'error');
-  else if (result.warning) toast(result.warning, 'info');
-
-  settings = saveSettings({
-    micId: media.micId,
-    camId: media.camId,
-  });
+  const { secure, hasGetUserMedia } = MediaController.capability();
+  const permission = await media.queryPermission();
+  mediaState = mediaStateFor({ secure, hasGetUserMedia, permission });
   paintDevices();
   paintPreview();
+  paintMediaNotice();
+
+  // Already trusted: connect silently, the way a return visit should behave.
+  if (mediaState === 'granted') {
+    const result = await requestMedia({ announce: false });
+    if (result.warning) toast(result.warning, 'info');
+    return;
+  }
+
+  // Everything else needs a gesture: the dialog's button is that gesture, and on
+  // a phone it is also the only place the browser will show its own prompt.
+  openPermissionDialog({ force: true });
 }
 
 /* ----------------------------------------------------------------------- room */
@@ -482,6 +505,7 @@ function syncPeers() {
 
   updatePeople();
   updateHandBanner();
+  paintSoundPrompt();
 }
 
 function updatePeople() {
@@ -867,23 +891,157 @@ async function joinMeeting() {
     toast('You are in. Say hello.', 'success');
   }
   updatePeople();
+  paintSoundPrompt();
 
   if (!media.localStream) {
     toast('You joined without camera or mic. You can still use chat and reactions.', 'info');
   }
 }
 
-function handlePlaybackBlocked() {
-  if (playbackPromptShown) return;
-  playbackPromptShown = true;
-  toast('Click anywhere to turn on sound.', 'info');
-  const resume = () => {
-    for (const record of tiles?.tiles.values() ?? []) {
-      record.video.play().catch(() => {});
-    }
-    tiles?.resumeAudio();
+/* ------------------------------------------------------------------ permissions */
+
+function platform() {
+  return detectPlatform(navigator.userAgent, { maxTouchPoints: navigator.maxTouchPoints });
+}
+
+/** Paint the lobby notice that tells people what their media is doing. */
+function paintMediaNotice() {
+  const notice = $('[data-media-notice]');
+  if (!notice) return;
+  const blocked = mediaState !== 'granted';
+  notice.hidden = !blocked;
+  if (!blocked) return;
+
+  const lines = {
+    insecure: 'You can watch, listen and chat — your own voice needs https://.',
+    blocked: 'Allow them in your browser settings, then reload.',
+    timeout: 'The permission prompt did not answer. Try again.',
+    unavailable: 'No device was found, or it is busy in another app.',
+    unsupported: 'Use a current Chrome, Edge, Firefox or Safari.',
+    prompt: 'Allow them so other people can hear and see you.',
+    ready: 'Allow them so other people can hear and see you.',
   };
-  document.addEventListener('pointerdown', resume, { once: true });
+  const title = $('[data-media-notice-title]');
+  const body = $('[data-media-notice-body]');
+  const retry = $('[data-media-retry]');
+  if (title) title.textContent = describeMediaPermission({ state: mediaState, platform: platform() }).title;
+  if (body) body.textContent = lines[mediaState] || 'You can still join to chat and watch.';
+  if (retry) retry.textContent = mediaState === 'blocked' || mediaState === 'timeout' ? 'Details' : 'Enable';
+}
+
+/**
+ * Show the permission dialog for the current state. The dialog is the mobile
+ * fix: it explains the browser's rule, gives steps that exist on that platform,
+ * and its button is a real gesture, which is what Safari needs to prompt.
+ * @param {{force?: boolean}} [options]
+ */
+function openPermissionDialog({ force = false } = {}) {
+  const dialog = $('[data-permission-dialog]');
+  if (!dialog) return;
+  const help = describeMediaPermission({ state: mediaState, platform: platform() });
+  // Nothing to announce when everything already works.
+  if (!force && help.action === 'dismiss' && mediaState === 'granted') return;
+
+  const title = $('[data-permission-title]');
+  const message = $('[data-permission-message]');
+  const steps = $('[data-permission-steps]');
+  const action = $('[data-permission-action]');
+  if (title) title.textContent = help.title;
+  if (message) message.textContent = help.message;
+  if (steps) {
+    steps.replaceChildren();
+    steps.hidden = help.steps.length === 0;
+    for (const step of help.steps) steps.append(el('li', { text: step }));
+  }
+  if (action) {
+    action.textContent = help.actionLabel;
+    action.dataset.permissionAction = help.action;
+    action.disabled = false;
+  }
+  dialog.dataset.tone = help.tone;
+  if (!dialog.open) dialog.showModal();
+}
+
+async function runPermissionAction() {
+  const action = $('[data-permission-action]');
+  if (!action) return;
+  const kind = action.dataset.permissionAction || 'request';
+  if (kind === 'reload') {
+    window.location.reload();
+    return;
+  }
+  if (kind === 'dismiss') {
+    $('[data-permission-dialog]')?.close();
+    return;
+  }
+  await requestMedia({ announce: true });
+}
+
+/**
+ * Ask for camera/microphone. Must be called from a user gesture on iOS, which is
+ * why every caller here is a click handler.
+ * @param {{announce?: boolean}} [options]
+ */
+async function requestMedia({ announce = false } = {}) {
+  const action = $('[data-permission-action]');
+  if (action) {
+    action.disabled = true;
+    action.textContent = 'Waiting for permission…';
+  }
+  const result = await media.init({ micId: settings.micId, camId: settings.camId });
+  mediaState = result.ok ? 'granted' : permissionStateFromError(result.code);
+
+  if (result.ok) {
+    const dialog = $('[data-permission-dialog]');
+    if (dialog?.open) dialog.close();
+    if (announce) {
+      toast(
+        media.hasAudio
+          ? 'Camera and microphone are on.'
+          : 'Camera and microphone connected.',
+        'success',
+      );
+    }
+  } else {
+    if (result.error) toast(result.error, 'error');
+    openPermissionDialog({ force: true });
+  }
+
+  settings = saveSettings({ micId: media.micId, camId: media.camId });
+  paintMediaNotice();
+  paintDevices();
+  paintPreview();
+  if (joined) renderSelf();
+  return result;
+}
+
+/* ---------------------------------------------------------------------- sound */
+
+function paintSoundPrompt() {
+  const prompt = $('[data-sound-prompt]');
+  if (!prompt) return;
+  prompt.hidden = !soundBlocked || !joined;
+}
+
+/**
+ * Mobile browsers block unmuted audio until the page has a real gesture, and a
+ * later participant can be blocked all over again — so this is a button people
+ * can actually press, and it is re-offered whenever a stream stalls.
+ */
+async function enableSound() {
+  const played = (await tiles?.resumePlayback()) !== false;
+  soundBlocked = !played;
+  paintSoundPrompt();
+  if (played) toast('Sound is on.', 'success');
+}
+
+function handlePlaybackBlocked() {
+  if (soundBlocked) return;
+  soundBlocked = true;
+  paintSoundPrompt();
+  toast('Tap “Tap to hear the meeting” to allow sound.', 'info');
+  // A tap anywhere is still a gesture, so try it there too.
+  document.addEventListener('pointerdown', () => { enableSound(); }, { once: true });
 }
 
 function onMeshError(error) {
@@ -1000,6 +1158,12 @@ function bindLobby() {
   $('[data-lobby-cam]')?.addEventListener('click', toggleCam);
   $('[data-lobby-mirror]')?.addEventListener('click', toggleMirror);
   $('[data-join-now]')?.addEventListener('click', joinMeeting);
+  $('[data-media-retry]')?.addEventListener('click', () => openPermissionDialog({ force: true }));
+  $('[data-permission-action]')?.addEventListener('click', runPermissionAction);
+  for (const node of $$('[data-close-permission], [data-permission-skip]')) {
+    node.addEventListener('click', () => $('[data-permission-dialog]')?.close());
+  }
+  $('[data-sound-prompt]')?.addEventListener('click', enableSound);
   $('[data-name-input]')?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();

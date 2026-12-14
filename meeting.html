@@ -173,6 +173,17 @@
             Anyone with the meeting code can join. There is no waiting room.
           </p>
 
+          <div class="lobby__media-notice" data-media-notice hidden>
+            <span class="lobby__media-icon" aria-hidden="true">
+              <svg><use href="icons/sprite.svg#i-mic-off"></use></svg>
+            </span>
+            <div class="lobby__media-text">
+              <strong data-media-notice-title>Camera and microphone are off</strong>
+              <span data-media-notice-body>You can still join to chat and watch.</span>
+            </div>
+            <button class="btn btn--sm" type="button" data-media-retry>Enable</button>
+          </div>
+
           <div class="lobby__join">
             <button class="btn btn--primary btn--wide" type="button" data-join-now>
               Join now
@@ -203,6 +214,14 @@
             <span data-hand-banner-text>Hand raised</span>
             <button type="button" data-lower-all>Lower all</button>
           </div>
+
+          <!-- Mobile browsers block unmuted autoplay until the page sees a real
+               tap, and each new participant can be blocked again. This is the
+               honest control for that, rather than a "click anywhere" hint. -->
+          <button class="sound-prompt" type="button" data-sound-prompt hidden>
+            <svg aria-hidden="true"><use href="icons/sprite.svg#i-volume"></use></svg>
+            <span class="sound-prompt__text">Tap to hear the meeting</span>
+          </button>
         </div>
 
         <div class="dock-wrap">
@@ -461,6 +480,34 @@
           <button class="btn btn--primary" type="submit">Save profile</button>
         </div>
       </form>
+    </dialog>
+
+    <!-- Camera/microphone permission: explains the browser rule, offers the one
+         action that helps, and never pretends a blocked phone can be fixed by
+         "allowing permissions" on an http:// origin. -->
+    <dialog class="dialog permission" data-permission-dialog aria-labelledby="permissionTitle">
+      <div class="dialog__head">
+        <h2 class="dialog__title" id="permissionTitle" data-permission-title>Allow camera and microphone</h2>
+        <button class="icon-btn" type="button" data-close-permission aria-label="Close">
+          <svg aria-hidden="true"><use href="icons/sprite.svg#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="dialog__body permission__body">
+        <p class="permission__message" data-permission-message>
+          OpenMeet needs your permission before it can send your voice and video.
+        </p>
+        <ul class="permission__steps" data-permission-steps hidden></ul>
+        <p class="permission__note">
+          Nothing is recorded or uploaded. You can always join without a camera — chat, reactions and
+          listening still work.
+        </p>
+      </div>
+
+      <div class="dialog__actions">
+        <button class="btn btn--ghost" type="button" data-permission-skip>Not now</button>
+        <button class="btn btn--primary" type="button" data-permission-action>Allow camera and microphone</button>
+      </div>
     </dialog>
 
     <!-- ===================== OVERLAYS ===================== -->

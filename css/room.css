@@ -1281,6 +1281,136 @@
   line-height: 1.55;
 }
 
+/* ---------- Camera/microphone permission ---------- */
+
+.permission[data-tone="ok"] {
+  border-color: var(--live-soft);
+}
+
+.permission[data-tone="error"] {
+  border-color: var(--danger-line);
+}
+
+.permission__body {
+  gap: 12px;
+}
+
+.permission__message {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.permission__steps {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 16px 14px 30px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.permission__steps li::marker {
+  color: var(--accent-2);
+  font-weight: 700;
+}
+
+.permission__note {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.lobby__media-notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  border: 1px solid var(--danger-line);
+}
+
+.lobby__media-notice[hidden] {
+  display: none;
+}
+
+.lobby__media-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--danger-text);
+}
+
+.lobby__media-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lobby__media-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lobby__media-text strong {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.lobby__media-text span {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+
+/* ---------- Tap to hear (mobile autoplay block) ---------- */
+
+.sound-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 84px;
+  z-index: 14;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent-line);
+  box-shadow: var(--shadow);
+  font-size: 0.9rem;
+  font-weight: 700;
+  transform: translateX(-50%);
+  animation: banner-in 0.3s var(--ease);
+}
+
+.sound-prompt[hidden] {
+  display: none;
+}
+
+.sound-prompt svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 620px) {
+  .sound-prompt {
+    width: calc(100% - 24px);
+    justify-content: center;
+    bottom: 96px;
+  }
+}
+
 /* ---------- Waiting / status overlay ---------- */
 
 .overlay {
