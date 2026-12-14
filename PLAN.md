@@ -1,44 +1,97 @@
-# OpenMeet - Google Meet Clone
+# OpenMeet — implementation plan
+
+A Google Meet-style meeting app with **no server to run**. Static files, peer-to-peer media, name-only entry.
 
 ## Architecture
-- **Signaling Server**: Node.js + WebSocket (Express + ws) - lightweight, runs on host's machine
-- **Frontend**: Vanilla HTML/CSS/JS - SPA with hash routing
-- **P2P**: WebRTC mesh topology (each peer connects to every other)
-- **STUN**: Google's free STUN servers for NAT traversal
-- **PWA**: Service worker + manifest for offline/progressive support
 
-## Features
-1. Video/audio calls via WebRTC
-2. Mic on/off toggle
-3. Camera on/off toggle  
-4. Hand raise
-5. Emojis/reactions
-6. Video filters
-7. Screen sharing
-8. Chat
-9. Multiple participants (mesh WebRTC)
-10. Meeting code system
-11. No sign-in - just name required
-12. Persistent name config (localStorage)
-13. Profile image
-14. Animated home page
-15. Meeting room UI
-16. PWA support
+| Layer | Choice | Why |
+| --- | --- | --- |
+| Hosting | Any static host (or `npm start` locally) | No application server, no database |
+| Discovery | [PeerJS](https://peerjs.com/) public broker (`0.peerjs.com`) | Exchanges connection metadata only; zero setup for the host. Media never touches it |
+| Media | WebRTC full mesh, host-anchored join | Each browser connects directly to every other browser |
+| Join model | Host owns a deterministic peer ID derived from a 3-4-3 code; guests discover host, then connect to the roster directly | Short code, no lobby server |
+| Identity | Name + optional avatar in `localStorage` | No sign-in; reused across every meeting |
+| Offline shell | Service worker precache + manifest | Installable PWA |
+| Tests | Node's built-in test runner for pure logic | No build step, no dependencies |
 
-## File Structure
+### Why not a local signaling server?
+
+A WebSocket server on the host machine only works if every guest can reach that machine's port (LAN only, or port-forwarding/tunneling). PeerJS's public broker gives the same join-by-code experience from anywhere with no setup. Advanced users can point `js/config.js` at their own PeerJS-compatible server.
+
+### Connection flow
+
+1. Host generates a code on the home page and opens the lobby.
+2. Host registers peer ID `openmeet-<code>`; guests register random IDs.
+3. A guest opens a data connection + media call to the host.
+4. The host replies with a roster of everyone currently connected.
+5. The guest opens a data connection + media call to each roster member.
+6. State (mic, camera, hand, filter, name, avatar) travels over data channels; track swaps handle screen sharing and device changes.
+7. Host leaving ends the meeting for everyone (guests receive an `end` message or host disconnect).
+
+## Feature checklist
+
+- [x] Animated home page with hero, menu, feature grid, how-it-works
+- [x] Name-only entry, persisted across meetings, editable in menu and lobby
+- [x] Avatar upload, resized locally, persisted, shared in-call
+- [x] New meeting with generated code; join by code or invite link
+- [x] Pre-join lobby with camera preview, mic/cam toggles, device pickers
+- [x] Full mesh WebRTC audio/video
+- [x] Mic / camera toggles with broadcast state
+- [x] Hand raise with badge and host attention banner
+- [x] Emoji reactions (whitelisted) with floating animation
+- [x] Video filters (CSS) applied for every participant in real time
+- [x] Screen sharing with outbound track replacement
+- [x] Chat over data channels, unread badge, system messages
+- [x] Participants panel with per-peer state, host badge, invite copy
+- [x] Pin tile, tile fullscreen, speaker detection
+- [x] Meeting timer, copyable code, host/guest leave flow
+- [x] Keyboard shortcuts (M, V, H, C, P, E, F)
+- [x] Settings: mirror preview, sounds, device selection
+- [x] PWA manifest, service worker, install flow, offline fallback
+- [x] Responsive mobile layout, reduced-motion support, ARIA labels
+- [ ] Recording / transcripts / live captions (documented out of scope)
+
+## Files
+
 ```
-openmeet/
-├── package.json
-├── server.js           # WebSocket signaling server
-├── public/
-│   ├── index.html      # Single-page app
-│   ├── manifest.json   # PWA manifest
-│   ├── sw.js           # Service worker
-│   ├── css/
-│   │   └── styles.css  # All styles
-│   └── js/
-│       ├── app.js      # Main app, routing, state
-│       ├── webrtc.js   # WebRTC peer connection management
-│       └── meeting.js  # Meeting room UI logic
-└── README.md
+index.html                    animated landing + profile + join
+meeting.html                  lobby + meeting room
+manifest.webmanifest          PWA manifest
+sw.js                         service worker
+css/base.css                  tokens, reset, shared components
+css/home.css                  landing page
+css/room.css                  lobby + room
+js/core.js                    pure logic (tested)
+js/store.js                   localStorage profile/settings
+js/config.js                  signaling + ICE overrides
+js/avatar.js                  image validation + resize
+js/ui.js                      DOM helpers, toasts, clipboard, audio cues
+js/media.js                   camera/mic/screen/device management
+js/mesh.js                    PeerJS mesh + data protocol
+js/home.js                    landing page controller
+js/room.js                    lobby + room controller
+js/pwa.js                     install prompt + service worker registration
+vendor/peerjs.min.js          vendored PeerJS
+icons/                        generated PWA icons
+scripts/serve.js              local static server
+scripts/generate-icons.ps1    reproducible icon generation
+tests/core.test.js            unit tests for core.js
+docs/meet-reference.md        reference study + parity table
+README.md                     usage, limits, architecture
 ```
+
+## Verification
+
+1. `npm test` — pure logic (code normalization, names, filters, avatar safety, chat limits, signal parsing).
+2. `npm start` → open two browser windows, create a meeting in one, join with the code in the other.
+3. Exercise mic/cam, hand, reaction, filter, chat, screen share, tile pin/fullscreen, leave/end.
+4. Confirm PWA installability and offline shell.
+5. Check console errors, mobile layout, keyboard navigation.
+
+## Security / privacy boundaries
+
+- No accounts, no server-side storage; name/avatar stay in the browser and are shared directly with peers in the room.
+- Incoming names, chat, and avatars are sanitized/validated before rendering (`textContent`, data-URL allowlist, length caps).
+- Anyone with the code can join; there is no waiting room or password. Documented.
+- Signaling metadata is handled by the public PeerJS broker; media is encrypted in transit by WebRTC (DTLS-SRTP).
+- Practical room size is limited by mesh upload bandwidth (about 6–8 participants on a typical connection). TURN is required for some restrictive networks.
