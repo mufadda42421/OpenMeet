@@ -1,0 +1,10 @@
+# Never commit a private key.
+certs/
+
+# Editor and OS noise
+.vscode/
+.idea/
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store

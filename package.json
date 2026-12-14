@@ -1,12 +1,15 @@
 {
   "name": "openmeet",
   "version": "1.0.0",
-  "description": "OpenMeet — serverless peer-to-peer video meetings (PWA)",
+  "description": "OpenMeet – serverless peer-to-peer video meetings (PWA)",
   "type": "module",
   "private": true,
   "scripts": {
     "start": "node scripts/serve.js",
     "dev": "node scripts/serve.js",
+    "start:https": "node scripts/serve.js --https",
+    "dev:https": "node scripts/serve.js --https",
+    "cert": "node scripts/make-cert.js",
     "test": "node --test \"tests/**/*.test.js\"",
     "test:coverage": "node --test --experimental-test-coverage \"tests/**/*.test.js\""
   },
