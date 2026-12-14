@@ -1,0 +1,15 @@
+{
+  "name": "openmeet",
+  "version": "1.0.0",
+  "description": "OpenMeet - Peer-to-peer video conferencing (Google Meet clone)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.16.0",
+    "uuid": "^9.0.0"
+  }
+}
