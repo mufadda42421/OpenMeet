@@ -40,6 +40,9 @@ commands that were actually run, and the gaps that remain.
 | Themes | Two themes (dark = black/grey, light = white/yellow), system preference, remembered choice | `npm test` + live tabs | 15 cases pass; both themes verified in the browser |
 | FAQ + contact | Animated FAQ disclosures and a contact card/footer using jaorawalamufaddal7@gmail.com | live tab | 7 items, reveal animation, mailto wired |
 | Palette audit | No purple in any source file | `Select-String` sweep | zero purple hex/RGB values remain |
+| Phone permissions | A permission dialog per platform, an insecure-origin diagnosis, and a receive-only fallback | `npm test` + live LAN origin | 17 cases pass; insecure and blocked dialogs verified live |
+| Phone audio | Tap-to-hear control, retried per participant, re-offered when a later peer is blocked | harness + live room | `resumePlayback()` false→true on gesture; second peer re-notifies |
+| HTTPS for phones | `npm run cert` + `npm run start:https` serving TLS on the LAN | `node scripts/serve.js --https` + TLS request | `status 200` over https for index.html |
 
 ### RED → GREEN evidence: the permission guard
 
@@ -74,6 +77,49 @@ guest before host reload: 2 :: Sara (You),Husain
 guest after host rejoined: 2 :: Sara (You),Husain      (no user action, no ended overlay)
 host after reconnect:      2 :: Husain (You),Sara
 ```
+
+### RED → GREEN evidence: phone permissions
+
+Live, on the LAN address (`http://192.168.1.7:4173`) — exactly what a phone sees:
+
+```
+secure: false, hasMediaDevices: false
+title:  "This browser cannot share camera or microphone"   <- before the fix
+```
+
+That was wrong in the worst way: it blamed the browser for a rule the site broke.
+Chrome removes `navigator.mediaDevices` entirely on an insecure origin, so a naive
+"is the API there?" check reports *unsupported*. After the fix the origin is checked
+first:
+
+```
+secure: false
+title:  "A phone needs a secure (https) address"
+message:"Browsers only allow camera and microphone on https://, or on localhost…"
+steps:  ["Start the HTTPS dev server with npm run start:https …",
+         "Or use a deployed https:// address …",
+         "On the computer running the server, http://127.0.0.1:4173 counts as secure already."]
+action: "Join without my camera"
+```
+
+On a secure origin with the permission already denied, the dialog switches to the
+platform's own steps (`Click the padlock … → Allow → Reload`) and offers
+*Reload and try again*.
+
+### RED → GREEN evidence: phone audio
+
+Live harness with a canvas stream and a stubbed `play()` rejection:
+
+```
+blockedNotified:     1      (room learns a remote stream was blocked)
+resumeWhileBlocked:  false  (the control must stay visible)
+resumeAfterGesture:  true   (a tap fixes it)
+blockedNotifiedAgain: 2     (a later joiner re-opens the control)
+```
+
+Before the fix the prompt was permanently latched after the first block
+(`playbackPromptShown`), so a participant who joined later never got their audio
+started — the "my voice is not coming through" half of the report.
 
 ## Test specification
 
@@ -115,6 +161,16 @@ host after reconnect:      2 :: Husain (You),Sara
 | 34 | No purple remains anywhere in the palette | palette sweep + screenshots | review | PASS | zero matches; both themes reviewed in the browser |
 | 35 | FAQ rows disclose with animation and are keyboard reachable | live tab | E2E | PASS | 7 `<details>`, marker rotates 45°, answer opacity 1, reveal 5/7 on scroll |
 | 36 | Contact address is reachable and copyable | live tab | E2E | PASS | mailto in hero card, footer, menu and room settings |
+| 37 | A phone on `http://` is told about HTTPS, not told to allow permissions | `tests/permission.test.js` + LAN tab | unit + E2E | PASS | insecure wins even when `mediaDevices` is missing |
+| 38 | Blocked permissions show steps that exist on that platform | `tests/permission.test.js` | unit | PASS | iOS "Website Settings", Android/desktop "padlock → Permissions" |
+| 39 | iPadOS Safari, which claims to be a Mac, is detected as iOS | `tests/permission.test.js` | unit | PASS | UA + `maxTouchPoints` hints |
+| 40 | `init()` never asks for media on an insecure origin, and says why | `tests/media.test.js` | unit | PASS | `code: 'insecure'`, `getUserMedia` call count 0 |
+| 41 | `init()` reports codes the UI can map to states (ok/blocked/timeout/insecure/unsupported) | `tests/media.test.js` | unit | PASS | all mapped by `permissionStateFromError` |
+| 42 | The permission dialog asks, blocks, reloads or dismisses per state | live tabs | E2E | PASS | button disables to "Waiting for permission…", state updates after the answer |
+| 43 | Joining without media still works from the dialog | live two-tab room | E2E | PASS | 2 tiles, names, chat, notice visible, no console errors |
+| 44 | Blocked remote audio offers a control, and a tap starts it | harness + `resumePlayback` | unit-in-browser | PASS | `false` → `true`, video unpaused |
+| 45 | A later participant being blocked re-opens the control | harness | unit-in-browser | PASS | second notification counted |
+| 46 | `npm run start:https` serves the app over TLS | TLS request with a self-signed cert | E2E | PASS | `status 200`, `text/html`, 30 KB |
 
 ## Coverage
 
@@ -123,14 +179,14 @@ host after reconnect:      2 :: Husain (You),Sara
 ```
 file       | line % | branch % | funcs % | uncovered lines
 config.js  | 100.00 |   100.00 |  100.00 |
-core.js    |  98.74 |    93.07 |  100.00 | 102-103 287-288
-media.js   |  74.55 |    76.60 |   81.82 | 126-200 215-221 262-263 277-281 285-289 308-309 313-315 364
+core.js    |  99.21 |    95.10 |  100.00 | 289-290 474-475
+media.js   |  88.30 |    75.19 |   86.84 | 214-220 222-230 240-253 276-280 322-323 337-341 345-349 368-369 373-375 424
 store.js   |  78.69 |    45.45 |   62.50 | 37-40 43-44 49-54 62-67 75-80 121-122
 theme.js   | 100.00 |    95.83 |  100.00 |
-all files  |  86.75 |    82.64 |   87.50 |
+all files  |  93.24 |    83.59 |   90.12 |
 ```
 
-Test totals: **52 tests, 12 suites, 52 pass, 0 fail** (~0.6 s).
+Test totals: **76 tests, 19 suites, 76 pass, 0 fail** (~0.6 s).
 
 ### Known gaps (deliberate)
 
@@ -144,6 +200,9 @@ Test totals: **52 tests, 12 suites, 52 pass, 0 fail** (~0.6 s).
   Node (the module already degrades to memory), so its coverage reads low.
 - **CSS is not unit tested.** Theme correctness is asserted through computed styles in
   the browser instead (`--bg`, `--accent`, button colours, tile ink) plus screenshots.
+- **Real camera, microphone and phone hardware were never available here.** The
+  permission states were verified by origin (secure vs LAN http) and by unit tests;
+  the report does not claim a real phone call was made.
 - **Screen sharing, recording and true device hot-swap were not exercised end-to-end**
   in this environment: the test browser denies both camera and screen capture, so those
   paths were verified at unit level only (rows 13, 26) plus the blocked-permission copy.
