@@ -1,7 +1,7 @@
 /* OpenMeet service worker — precaches the app shell so the home page and lobby
    open offline. Meetings themselves still need the network (signaling + media). */
 
-const VERSION = 'openmeet-v3';
+const VERSION = 'openmeet-v4';
 
 const SHELL = [
   './',
