@@ -50,6 +50,193 @@ export function themeColorFor(theme) {
   return isTheme(theme) ? THEME_COLORS[theme] : THEME_COLORS.dark;
 }
 
+/* --------------------------------------------------------------------- media */
+
+/**
+ * What the app knows about camera/microphone permission.
+ *
+ *  ready       — nothing asked yet; asking now should pop the browser prompt
+ *  prompt      — same, from the Permissions API's point of view
+ *  granted     — the browser already trusts this site
+ *  blocked     — the person (or a policy) said no; only browser settings can undo it
+ *  insecure    — http on the LAN: no prompt is possible at all
+ *  unsupported — the browser has no media capture API
+ *  unavailable — the API answered, but there is no usable device
+ *  timeout     — the prompt never answered
+ */
+export const MEDIA_STATES = Object.freeze([
+  'ready',
+  'prompt',
+  'granted',
+  'blocked',
+  'insecure',
+  'unsupported',
+  'unavailable',
+  'timeout',
+]);
+
+/**
+ * Phones matter here: the steps for undoing a block are completely different on
+ * iOS, Android and desktop, and getting them wrong is worse than saying nothing.
+ * @param {unknown} userAgent
+ * @param {{maxTouchPoints?: number}} [hints] iPadOS reports itself as a Mac
+ * @returns {'ios' | 'android' | 'desktop'}
+ */
+export function detectPlatform(userAgent, hints = {}) {
+  const ua = typeof userAgent === 'string' ? userAgent : '';
+  if (/iPhone|iPod|iPad/i.test(ua)) return 'ios';
+  // iPadOS 13+ sends a desktop "Macintosh" user agent. Safari there includes
+  // "Mobile"; other browsers do not, so fall back to the touch-point hint.
+  if (/Macintosh/i.test(ua) && (/Mobile/i.test(ua) || (hints?.maxTouchPoints ?? 0) > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+}
+
+/**
+ * Turn what the browser tells us into one state the UI can act on.
+ * @param {{secure?: boolean, hasGetUserMedia?: boolean, permission?: string}} [info]
+ * @returns {string} one of MEDIA_STATES
+ */
+export function mediaStateFor(info = {}) {
+  const { secure, hasGetUserMedia, permission } = info;
+  // Check the origin first: in an insecure context Chrome removes
+  // `navigator.mediaDevices` completely, so "no API" here is really "not https",
+  // and telling a phone to allow permissions would send it in circles.
+  if (secure === false) return 'insecure';
+  if (hasGetUserMedia !== true) return 'unsupported';
+  if (permission === 'granted') return 'granted';
+  if (permission === 'denied') return 'blocked';
+  return 'prompt';
+}
+
+/**
+ * Map a MediaController failure code onto a permission state.
+ * @param {unknown} code
+ * @returns {string}
+ */
+export function permissionStateFromError(code) {
+  switch (code) {
+    case 'ok':
+      return 'granted';
+    case 'blocked':
+    case 'insecure':
+    case 'unsupported':
+    case 'unavailable':
+    case 'timeout':
+      return code;
+    default:
+      return 'prompt';
+  }
+}
+
+const BLOCKED_STEPS = Object.freeze({
+  ios: Object.freeze([
+    'Tap the “aA” or the padlock in the address bar.',
+    'Open Website Settings and set Camera and Microphone to Allow.',
+    'If OpenMeet is on your home screen: iPhone Settings → OpenMeet → allow Camera and Microphone.',
+    'Reload this page.',
+  ]),
+  android: Object.freeze([
+    'Tap the padlock (or the ⓘ icon) in the address bar.',
+    'Open Permissions, then allow Camera and Microphone.',
+    'Reload this page.',
+  ]),
+  desktop: Object.freeze([
+    'Click the padlock (or site-controls) icon in the address bar.',
+    'Set Camera and Microphone to Allow — remove OpenMeet from the blocked list first if it is there.',
+    'Reload this page.',
+  ]),
+});
+
+/**
+ * The words and the one action to offer for a permission state.
+ * @param {{state?: string, platform?: 'ios' | 'android' | 'desktop'}} [info]
+ * @returns {{tone: 'ok' | 'info' | 'error', title: string, message: string, steps: string[], action: 'request' | 'reload' | 'dismiss', actionLabel: string}}
+ */
+export function describeMediaPermission(info = {}) {
+  const platform = info.platform === 'ios' || info.platform === 'android' ? info.platform : 'desktop';
+  const state = MEDIA_STATES.includes(info.state) ? info.state : 'prompt';
+
+  switch (state) {
+    case 'granted':
+      return {
+        tone: 'ok',
+        title: 'Camera and microphone are ready',
+        message: 'You are good to go. The preview shows what other people will see and hear from you.',
+        steps: [],
+        action: 'dismiss',
+        actionLabel: 'Continue',
+      };
+    case 'blocked':
+      return {
+        tone: 'error',
+        title: 'Your browser is blocking the camera and microphone',
+        message:
+          'Permission was denied for this site, so OpenMeet cannot send your voice. Allow it again in the browser, then reload — the meeting keeps working while you do.',
+        steps: BLOCKED_STEPS[platform],
+        action: 'reload',
+        actionLabel: 'Reload and try again',
+      };
+    case 'insecure':
+      return {
+        tone: 'error',
+        title: 'A phone needs a secure (https) address',
+        message:
+          'Browsers only allow camera and microphone on https://, or on localhost. Over plain http:// on your network no permission prompt can appear — in any browser — so your voice cannot be sent. You can still join this meeting to watch and listen, and you can chat.',
+        steps: [
+          'Start the HTTPS dev server with npm run start:https and open the https:// address it prints, accepting the certificate warning once.',
+          'Or use a deployed https:// address — GitHub Pages, Netlify and similar all serve https.',
+          'On the computer running the server, http://127.0.0.1:4173 counts as secure already.',
+        ],
+        action: 'dismiss',
+        actionLabel: 'Join without my camera',
+      };
+    case 'unsupported':
+      return {
+        tone: 'error',
+        title: 'This browser cannot share camera or microphone',
+        message:
+          'This browser is missing the media capture API that OpenMeet relies on. A current Chrome, Edge, Firefox or Safari can do it. You can still join to chat and watch.',
+        steps: [],
+        action: 'dismiss',
+        actionLabel: 'Join without my camera',
+      };
+    case 'unavailable':
+      return {
+        tone: 'error',
+        title: 'No camera or microphone was found',
+        message:
+          'The browser answered, but no usable device was available — it may be unplugged, or busy in another app such as a call or a recorder.',
+        steps: [],
+        action: 'request',
+        actionLabel: 'Try again',
+      };
+    case 'timeout':
+      return {
+        tone: 'error',
+        title: 'The permission prompt did not answer',
+        message:
+          'The browser never answered the request. On phones the prompt is often behind another window, or it was dismissed before you saw it.',
+        steps: [
+          'Reload the page and watch for the permission prompt.',
+          'If nothing appears, allow camera and microphone for this site in the browser settings.',
+        ],
+        action: 'reload',
+        actionLabel: 'Reload',
+      };
+    default:
+      return {
+        tone: 'info',
+        title: 'Allow camera and microphone',
+        message:
+          'OpenMeet needs your permission before it can send your voice and video. Nothing is recorded or uploaded — media travels straight to the other people in the room.',
+        steps: [],
+        action: 'request',
+        actionLabel: 'Allow camera and microphone',
+      };
+  }
+}
+
 const CODE_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const CODE_LENGTH = 10;
 const AVATAR_DATA_URL_PATTERN = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
