@@ -23,6 +23,8 @@ commands that were actually run, and the gaps that remain.
    behaves like an app.
 7. As a security-conscious user, I want incoming names, chat and avatars validated, so
    a peer cannot inject markup or an unsafe image.
+8. As a visitor who dislikes glare, I want a dark theme of black and grey and a light
+   theme of white and yellow, and I want my choice remembered.
 
 ## Task report
 
@@ -34,7 +36,10 @@ commands that were actually run, and the gaps that remain.
 | Device switching | Mic/camera swap keeps mute state, releases the old track, filters output devices | `npm test` | pass |
 | Mesh host redial | A guest reconnects when the host's tab reloads | live two-tab run (below) | automatic reconnect, no user action |
 | Room UI | Panel, toasts, hand banner, chat, pin, filters, dialogs | live two-tab run (below) | all behaviours confirmed |
-| PWA | Service worker + shell usable over `127.0.0.1` | live tab run (below) | `openmeet-v2` active, 25 entries, 0 missing |
+| PWA | Service worker + shell usable over `127.0.0.1` | live tab run (below) | `openmeet-v3` active, all shell files cached |
+| Themes | Two themes (dark = black/grey, light = white/yellow), system preference, remembered choice | `npm test` + live tabs | 15 cases pass; both themes verified in the browser |
+| FAQ + contact | Animated FAQ disclosures and a contact card/footer using jaorawalamufaddal7@gmail.com | live tab | 7 items, reveal animation, mailto wired |
+| Palette audit | No purple in any source file | `Select-String` sweep | zero purple hex/RGB values remain |
 
 ### RED → GREEN evidence: the permission guard
 
@@ -100,8 +105,16 @@ host after reconnect:      2 :: Husain (You),Sara
 | 24 | A guest reconnects on its own after the host's tab reloads | manual, two tabs | E2E | PASS | timeline above |
 | 25 | Explicitly ending from the host closes the room for guests; a guest leaving does not disturb the host | manual, two tabs | E2E | PASS | guest `The host ended the meeting`; host stayed with 1 tile when the guest left |
 | 26 | Keyboard shortcuts M/V/H/C/P/R/F work and Escape closes overlays | manual + `press` | E2E | PASS | `R` tray `aria-expanded=true`, `C` opens chat, `Esc` closes, `P` reports a blocked screen share, `F` requests fullscreen |
-| 27 | The PWA shell registers and precaches completely | manual | E2E | PASS | `active: activated`, cache `openmeet-v2`, 25 entries, `missing: []`, `controller: true` |
+| 27 | The PWA shell registers and precaches completely | manual | E2E | PASS | `active: activated`, cache `openmeet-v3`, 0 missing |
 | 28 | Pages render with no console errors and no horizontal overflow | manual, home/lobby/room | E2E | PASS | `messages: []` on all three tabs; `overflowX: false` |
+| 29 | Dark theme resolves to black and grey, light theme to white and yellow | `tests/theme.test.js` | unit | PASS | `--bg #08090b` / `#ffffff`, `--accent #e7e9ed` / `#ffc700` |
+| 30 | Only `dark` and `light` are accepted; anything else falls back | `tests/theme.test.js` | unit | PASS | `isTheme`, `resolveTheme`, `themeColorFor` cases |
+| 31 | A first-time visitor follows the operating system and stores nothing | `tests/theme.test.js` | unit | PASS | `loadSettings().theme === ''` after `initTheme` with a light system |
+| 32 | An explicit choice outranks the system, and is remembered | `tests/theme.test.js` | unit | PASS | toggle click → `dataset.theme` flips + `theme: 'light'` persisted |
+| 33 | The browser chrome colour and both toggles follow the applied theme | `tests/theme.test.js` | unit | PASS | `meta[theme-color]` `#ffffff`/`#08090b`, `aria-pressed`, button label |
+| 34 | No purple remains anywhere in the palette | palette sweep + screenshots | review | PASS | zero matches; both themes reviewed in the browser |
+| 35 | FAQ rows disclose with animation and are keyboard reachable | live tab | E2E | PASS | 7 `<details>`, marker rotates 45°, answer opacity 1, reveal 5/7 on scroll |
+| 36 | Contact address is reachable and copyable | live tab | E2E | PASS | mailto in hero card, footer, menu and room settings |
 
 ## Coverage
 
@@ -110,26 +123,32 @@ host after reconnect:      2 :: Husain (You),Sara
 ```
 file       | line % | branch % | funcs % | uncovered lines
 config.js  | 100.00 |   100.00 |  100.00 |
-core.js    |  98.58 |    92.31 |  100.00 | 66-67 251-252
+core.js    |  98.74 |    93.07 |  100.00 | 102-103 287-288
 media.js   |  74.55 |    76.60 |   81.82 | 126-200 215-221 262-263 277-281 285-289 308-309 313-315 364
-all files  |  85.91 |    84.41 |   88.68 |
+store.js   |  78.69 |    45.45 |   62.50 | 37-40 43-44 49-54 62-67 75-80 121-122
+theme.js   | 100.00 |    95.83 |  100.00 |
+all files  |  86.75 |    82.64 |   87.50 |
 ```
 
-Test totals: **36 tests, 6 suites, 36 pass, 0 fail** (~0.7 s).
+Test totals: **52 tests, 12 suites, 52 pass, 0 fail** (~0.6 s).
 
 ### Known gaps (deliberate)
 
 - **`js/mesh.js`, `js/tiles.js`, `js/room.js`, `js/home.js`, `js/ui.js`, `js/avatar.js`,
-  `js/store.js`, `js/sw.js` have no unit tests.** They are DOM/WebRTC/PeerJS-bound; the
-  modules are covered by the manual E2E rows above instead. Rows 17–28 are the substitute
+  `js/sw.js` have no unit tests.** They are DOM/WebRTC/PeerJS-bound; the modules are
+  covered by the manual E2E rows above instead. Rows 17–28 and 34–36 are the substitute
   evidence, and are honest about being manual.
 - **`media.js:126-200` (`init`) and `215-221` (`_bindDeviceListener`)** need a browser's
   device stack; the guard they depend on is unit tested.
-- **`core.js:66-67, 251-252`** are defensive branches (unreachable-input guards).
+- **`store.js` branches for a throwing or missing `localStorage`** are hard to reach in
+  Node (the module already degrades to memory), so its coverage reads low.
+- **CSS is not unit tested.** Theme correctness is asserted through computed styles in
+  the browser instead (`--bg`, `--accent`, button colours, tile ink) plus screenshots.
 - **Screen sharing, recording and true device hot-swap were not exercised end-to-end**
   in this environment: the test browser denies both camera and screen capture, so those
   paths were verified at unit level only (rows 13, 26) plus the blocked-permission copy.
-- **Dark-mode, iOS Safari and hardware TURN paths are unverified.** No device access.
+- **Dark/light was reviewed in Chromium only.** Safari, Firefox and mobile rendering of
+  the yellow accent are unverified.
 - **The in-app browser has no camera/mic permission**, so the real-media E2E run used the
   synthetic-media harness (row 21) or joined without media (rows 17–20, 22–26).
 

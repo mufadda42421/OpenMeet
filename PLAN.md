@@ -34,6 +34,11 @@ A WebSocket server on the host machine only works if every guest can reach that 
 ## Feature checklist
 
 - [x] Animated home page with hero, menu, feature grid, how-it-works
+- [x] FAQ section with accessible, animated disclosure rows
+- [x] Contact section and footer link to jaorawalamufaddal7@gmail.com
+- [x] Menu drawer: profile (name + photo), meetings, settings, about, contact
+- [x] Two themes — dark (black and grey) and light (white and yellow), no purple
+- [x] Theme switch in the header, the menu and the meeting settings, remembered
 - [x] Name-only entry, persisted across meetings, editable in menu and lobby
 - [x] Avatar upload, resized locally, persisted, shared in-call
 - [x] New meeting with generated code; join by code or invite link
@@ -57,16 +62,17 @@ A WebSocket server on the host machine only works if every guest can reach that 
 ## Files
 
 ```
-index.html                    animated landing + profile + join
+index.html                    animated landing + profile + join + FAQ + contact
 meeting.html                  lobby + meeting room
 manifest.webmanifest          PWA manifest
 sw.js                         service worker
-css/base.css                  tokens, reset, shared components
+css/base.css                  theme tokens (dark/light), reset, shared components
 css/home.css                  landing page
 css/room.css                  lobby + room
 js/core.js                    pure logic (tested)
 js/store.js                   localStorage profile/settings
 js/config.js                  signaling + ICE overrides
+js/theme.js                   dark/light resolution + toggles
 js/avatar.js                  image validation + resize
 js/ui.js                      DOM helpers, toasts, clipboard, audio cues
 js/media.js                   camera/mic/screen/device management
@@ -75,11 +81,12 @@ js/home.js                    landing page controller
 js/room.js                    lobby + room controller
 js/pwa.js                     install prompt + service worker registration
 vendor/peerjs.min.js          vendored PeerJS
-icons/                        generated PWA icons
+icons/                        generated PWA icons + icon sprite
 scripts/serve.js              local static server
 scripts/generate-icons.ps1    reproducible icon generation
 tests/core.test.js            unit tests for core.js
-tests/media.test.js           unit tests for the media controller guard + state
+tests/media.test.js           unit tests for the media controller
+tests/theme.test.js           unit tests for theme resolution + toggles
 docs/meet-reference.md        reference study + parity table
 docs/releases/1.0.0/tdd-report.md  what the tests prove, with RED/GREEN evidence
 README.md                     usage, limits, architecture
